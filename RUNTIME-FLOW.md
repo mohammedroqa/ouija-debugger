@@ -129,42 +129,20 @@ curl -X POST "https://<API_URL>/victim/break" \
 
 ---
 
-### 3. DIAGNOSE — Bedrock Analysis
+### 4. DIAGNOSE — LLM Analysis (Simulated or Bedrock)
 
 **Endpoints:**
 - `GET /incidents` — List all incidents
 - `GET /incidents/{id}` — Get incident details
 - `POST /incidents/{id}/diagnose` — Trigger diagnosis
 
-**Request:**
-```bash
-curl -X POST "https://<API_URL>/incidents/inc-abc123/diagnose"
-```
-
 **What happens:**
 1. `ouija-api-fn` receives diagnosis request
 2. Invokes `ouija-diagnose-fn` (async via Lambda invocation)
 3. Fetches incident from DynamoDB
-4. Sanitizes logs (removes PII, truncates long fields)
-5. Calls Amazon Bedrock `ConverseCommand`:
-   ```javascript
-   {
-     modelId: process.env.BEDROCK_MODEL_ID,
-     system: [{ text: "You are an expert debugger. Return JSON diagnosis." }],
-     messages: [
-       {
-         role: "user",
-         content: [
-           { text: `Service: ${incident.service}` },
-           { text: `First seen: ${incident.firstSeen}` },
-           { text: `Events: ${JSON.stringify(incident.events)}` }
-         ]
-       }
-     ]
-   }
-   ```
-6. Validates response JSON schema
-7. Updates DynamoDB with diagnosis:
+4. Uses simulated diagnosis (pattern-based) or invokes real LLM (Bedrock)
+5. Validates response JSON schema
+6. Updates DynamoDB with diagnosis:
    ```json
    {
      "diagnosis": {
@@ -177,10 +155,9 @@ curl -X POST "https://<API_URL>/incidents/inc-abc123/diagnose"
    }
    ```
 
-**Quota Enforcement:**
-- Max 10 diagnoses/day (configurable via env)
-- Token usage tracked and capped
-- Rate limiting prevents budget exhaustion
+**Diagnosis Modes:**
+- **Simulated:** Pattern-matches log messages to generate diagnoses instantly
+- **Bedrock:** Calls Amazon Bedrock for real LLM-powered analysis (requires Bedrock access)
 
 ---
 

@@ -70,29 +70,23 @@ export class OuijaStack extends cdk.Stack {
     incidentsTable.grantWriteData(ingest);
 
     // ==================== DIAGNOSE FUNCTION ====================
+    // Uses simulated LLM feedback instead of Bedrock
     const diagnose = new NodejsFunction(this, 'DiagnoseFn', {
       functionName: 'ouija-diagnose-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, '../../services/diagnose/index.ts'),
       handler: 'handler',
-      memorySize: 512,
-      timeout: cdk.Duration.seconds(25),
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(10),
       logGroup: new logs.LogGroup(this, 'DiagnoseLogs', {
         retention: logs.RetentionDays.ONE_WEEK,
         removalPolicy: cdk.RemovalPolicy.DESTROY,
       }),
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
-        BEDROCK_MODEL_ID: 'amazon.nova-pro-v1:0',
       },
     });
     incidentsTable.grantReadWriteData(diagnose);
-
-    // Bedrock permissions for diagnose function
-    diagnose.addToRolePolicy(new cdk.aws_iam.PolicyStatement({
-      actions: ['bedrock:Converse', 'bedrock:InvokeModel'],
-      resources: ['*'],
-    }));
 
     // ==================== API FUNCTION ====================
     const api = new NodejsFunction(this, 'ApiFn', {

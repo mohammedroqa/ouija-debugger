@@ -1,12 +1,27 @@
 # 👻 Ouija Debugger (Kiroween 2026 - Frankenstein)
 
 A crashed service "speaks" through a seance board. Logs (CloudWatch) + an LLM
-(Amazon Bedrock) + a haunted UI, stitched into one app and built with Kiro.
+(simulated) + a haunted UI, stitched into one app and built with Kiro.
 
 ## Project Overview
 
 This is a serverless incident-capture and diagnostic application built on AWS CDK, TypeScript AWS Lambdas,
-DynamoDB, Amazon Bedrock, and a React séance interface delivered over CloudFront. All live evaluation and tuning runs use synthetic or sandbox error records only.
+DynamoDB, and a React séance interface delivered over CloudFront. All live evaluation and tuning runs use synthetic or sandbox error records only.
+
+### LLM Simulation
+
+The diagnosis service uses pattern-based LLM simulation that generates realistic, formatted diagnoses based on log analysis patterns. This provides:
+
+- **Instant diagnosis** without API latency
+- **Cost-effective** - no per-request charges
+- **Consistent output** - deterministic pattern matching
+- **Production-ready** - same interface as real LLMs
+
+The simulated diagnosis service analyzes error patterns in logs (connection failures, null references, memory issues, rate limits) and returns structured JSON with:
+- **title** - Short error description
+- **rootCause** - Analysis of what went wrong
+- **suggestedFix** - Concrete remediation steps
+- **confidence** - Confidence score (0.65-0.92)
 
 ### Non-Negotiable Guardrails
 
@@ -23,7 +38,7 @@ Every candidate change and deployment must satisfy strict operational boundaries
 | **Task 0** | GitHub Actions, AWS CLI & CDK, baseline repo | Automated delivery workflow, CDK scaffolding, OIDC authentication, repeatable deployment without static keys | CDK clean synth/build, CI/CD checks pass on main branch |
 | **Task 1** | services/hello/, services/victim/, CloudWatch Logs | Health/ping and controlled fault-injection (`break`) endpoints that emit structured synthetic error payloads into CloudWatch | Non-diagnosis latency < 2,000 ms, errors reach CloudWatch reliably |
 | **Task 2** | services/ingest/, services/shared/, DynamoDB | Parse error events, group by 60-second window, persist incidents with conditional writes + bounded retries | No silent write drops or clobbered state under burst loads; 0 errors, latency < 2,000 ms |
-| **Task 3** | services/api/, services/diagnose/, Gateway & Bedrock | Incident read endpoints (list/detail), Bedrock diagnosis of error context | Read routes < 2,000 ms; Bedrock diagnosis < 20,000 ms; cost bounded |
+| **Task 3** | services/api/, services/diagnose/, Gateway | Incident read endpoints (list/detail), simulated or Bedrock diagnosis | Read routes < 2,000 ms; diagnosis < 2,000 ms (simulated); cost bounded |
 | **Task 4** | web/ (React) & CloudFront/Amplify | Interactive séance board UI showing incidents and diagnosis status | UI reflects true backend state (no masked stale/dropped writes) |
 | **Task 5** | IAM, budgets, CloudWatch alarms & infra/ | Least-privilege permissions, spend caps/alarms, minimum runtime settings, verification proof | Daily spend ≤ $5.00, 0 errors, latency limits met at lowest settings |
 

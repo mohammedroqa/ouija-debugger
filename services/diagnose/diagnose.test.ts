@@ -20,7 +20,7 @@ interface Incident {
 
 const MAX_EVENTS_TO_SEND = 5;
 
-export function sanitizeEventsForBedrock(incident: Incident) {
+export function sanitizeEvents(incident: Incident) {
   return incident.events.slice(0, MAX_EVENTS_TO_SEND).map(e => ({
     message: e.message.slice(0, 2000),
     level: e.level,
@@ -29,7 +29,7 @@ export function sanitizeEventsForBedrock(incident: Incident) {
   }));
 }
 
-export function extractJsonFromBedrockResponse(outputText: string): object | null {
+function extractJsonFromResponse(outputText: string): object | null {
   const jsonMatch = outputText.match(/\{[\s\S]*\}/);
   if (jsonMatch) {
     try {
@@ -42,7 +42,7 @@ export function extractJsonFromBedrockResponse(outputText: string): object | nul
 }
 
 describe('Diagnose utility functions', () => {
-  it('sanitizes events for Bedrock with size limits', () => {
+  it('sanitizes events with size limits', () => {
     const incident: Incident = {
       pk: 'api#1700000000',
       sk: 'incident-1',
@@ -59,7 +59,7 @@ describe('Diagnose utility functions', () => {
       })),
     };
 
-    const sanitized = sanitizeEventsForBedrock(incident);
+    const sanitized = sanitizeEvents(incident);
 
     expect(sanitized).toHaveLength(5); // MAX_EVENTS_TO_SEND
     expect(sanitized[0]).toHaveProperty('message');
@@ -85,12 +85,12 @@ describe('Diagnose utility functions', () => {
       }],
     };
 
-    const sanitized = sanitizeEventsForBedrock(incident);
+    const sanitized = sanitizeEvents(incident);
 
     expect(sanitized[0].message.length).toBe(2000);
   });
 
-  it('extracts JSON from Bedrock response', () => {
+  it('extracts JSON from response', () => {
     const output = `Here's the analysis:
     
     {
@@ -102,7 +102,7 @@ describe('Diagnose utility functions', () => {
     
     Hope this helps!`;
 
-    const result = extractJsonFromBedrockResponse(output);
+    const result = extractJsonFromResponse(output);
 
     expect(result).not.toBeNull();
     expect(result).toHaveProperty('title', 'Null pointer exception');
@@ -112,7 +112,7 @@ describe('Diagnose utility functions', () => {
   it('returns null when no JSON found', () => {
     const output = 'This is plain text with no JSON';
 
-    const result = extractJsonFromBedrockResponse(output);
+    const result = extractJsonFromResponse(output);
 
     expect(result).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('Diagnose utility functions', () => {
   it('returns null for malformed JSON', () => {
     const output = '{ invalid json structure }';
 
-    const result = extractJsonFromBedrockResponse(output);
+    const result = extractJsonFromResponse(output);
 
     expect(result).toBeNull();
   });

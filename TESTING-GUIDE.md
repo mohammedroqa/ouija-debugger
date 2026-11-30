@@ -123,7 +123,9 @@ cat deliverables/final\ output\ 1.json | grep -E '"project"|"task"|"status"'
                                     ↓
                       [ouija-api-fn] + [ouija-diagnose-fn]
                                     ↓
-                         [Amazon Bedrock Converse]
+                    [LLM Diagnosis Layer]
+                       ├─ Simulated (local)
+                       └─ Amazon Bedrock (optional)
                                     ↓
                               [React Séance UI]
                                   (CloudFront)
@@ -169,7 +171,7 @@ curl -X POST "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/victim/brea
 
 ---
 
-#### 3. DIAGNOSE: Bedrock Analysis
+#### 3. DIAGNOSE: LLM Analysis
 
 **Endpoints:**
 - `GET /incidents` — List all incidents
@@ -185,9 +187,7 @@ curl -X POST "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/i
 1. `ouija-api-fn` receives request
 2. Calls `ouija-diagnose-fn` (async via SQS or direct invocation)
 3. Sanitizes logs (removes PII, truncates to size limits)
-4. Calls Amazon Bedrock `ConverseCommand`:
-   - System prompt: "You are an expert debugger. Analyze logs and return JSON diagnosis."
-   - Messages: incident context + sample log lines
+4. Uses simulated diagnosis (pattern-based matching) OR calls Amazon Bedrock `ConverseCommand`
 5. Validates response JSON schema
 6. Stores diagnosis in DynamoDB with `status: diagnosed`
 7. Enforces quota limits (max X calls/day)

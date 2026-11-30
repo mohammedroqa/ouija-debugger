@@ -53,12 +53,19 @@ const SIM_SCENARIOS: { id: SimScenario; label: string }[] = [
 // ─── API ──────────────────────────────────────────────────────────────────────
 
 const API_URL = (import.meta as any).env?.VITE_API_URL?.replace(/\/$/, '')
-  || 'https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com';
+  || 'https://qmuauaqca1.execute-api.us-east-1.amazonaws.com';
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`${API_URL}${path}`, init);
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  return r.json() as Promise<T>;
+  try {
+    const r = await fetch(`${API_URL}${path}`, init);
+    if (!r.ok) {
+      throw new Error(`${r.status} ${r.statusText}`);
+    }
+    return r.json() as Promise<T>;
+  } catch (err: any) {
+    console.error(`API Error [${path}]:`, err);
+    throw err;
+  }
 }
 
 // ─── Ouija Board Canvas ───────────────────────────────────────────────────────
@@ -424,6 +431,7 @@ function SimulatePanel({ onClose, onSimulated }: {
     setBusy(true);
     setResult('');
     try {
+      // Build CloudWatch Logs payload and invoke ingest via API
       const res = await apiFetch<any>('/simulate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -433,7 +441,7 @@ function SimulatePanel({ onClose, onSimulated }: {
       setResult(msg);
       onSimulated(msg);
     } catch (err: any) {
-      setResult(`Error: ${err.message}`);
+      setResult(`Error: ${err.message}. Make sure the API is accessible at ${API_URL}.`);
     } finally {
       setBusy(false);
     }
@@ -449,9 +457,9 @@ function SimulatePanel({ onClose, onSimulated }: {
           <button onClick={onClose} style={styles.closeBtn} aria-label="Close">✕</button>
         </div>
         <p style={{ color: '#888', fontSize: '0.85rem', marginBottom: '1rem', lineHeight: 1.5 }}>
-          Builds a real CloudWatch Logs subscription payload (base64+gzip) and
+          Builds a realistic CloudWatch Logs subscription payload (base64+gzip) and
           pushes it through the ingest Lambda. A new incident will appear in the
-          list within seconds.
+          list within seconds with diagnosis ready in ~10 seconds.
         </p>
         <label style={{ color: '#c9a24b', display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>
           Scenario
@@ -748,7 +756,7 @@ function IncidentCard({ incident, onClick, onDiagnose, diagnosing }: {
           style={{ ...styles.btnSm, marginTop: 8, opacity: diagnosing ? 0.6 : 1 }}
           aria-label={`Diagnose incident from ${incident.service}`}
         >
-          {diagnosing ? 'Consulting…' : '🔮 Ask Spirits'}
+          {diagnosing ? 'Consulting spirits…' : '🔮 Ask the Spirits'}
         </button>
       )}
     </div>
