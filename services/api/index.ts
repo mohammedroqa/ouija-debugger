@@ -31,12 +31,28 @@ function parseIncidentId(rawId: string): { pk: string; sk: string } | null {
   };
 }
 
+const corsHeaders = { 
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
 export async function handler(event: any): Promise<any> {
   try {
     const path: string = event.rawPath || event.path || '/';
     const httpMethod: string = event.requestContext?.http?.method || event.httpMethod || 'GET';
 
     console.log(`Received ${httpMethod} ${path}`);
+
+    // Handle preflight CORS
+    if (httpMethod === 'OPTIONS') {
+      return {
+        statusCode: 204,
+        headers: corsHeaders,
+        body: '',
+      };
+    }
 
     // GET /incidents - List all incidents
     if (path === '/incidents' && httpMethod === 'GET') {
@@ -66,7 +82,7 @@ export async function handler(event: any): Promise<any> {
 
       return {
         statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify(incidents),
       };
     }
@@ -91,7 +107,7 @@ export async function handler(event: any): Promise<any> {
 
       return {
         statusCode: payload.statusCode || 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: payload.body || '{}',
       };
     }
@@ -104,7 +120,7 @@ export async function handler(event: any): Promise<any> {
       if (!key) {
         return {
           statusCode: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: corsHeaders,
           body: JSON.stringify({ error: 'Invalid incident ID format' }),
         };
       }
@@ -118,14 +134,14 @@ export async function handler(event: any): Promise<any> {
       if (!incident) {
         return {
           statusCode: 404,
-          headers: { 'Content-Type': 'application/json' },
+          headers: corsHeaders,
           body: JSON.stringify({ error: 'Incident not found' }),
         };
       }
 
       return {
         statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({
           incidentId: `${incident.pk}#${incident.sk}`,
           service: incident.service,
@@ -141,14 +157,14 @@ export async function handler(event: any): Promise<any> {
 
     return {
       statusCode: 404,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Not found' }),
     };
   } catch (err: any) {
     console.error('Error handling request:', err);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Internal server error', details: err.message }),
     };
   }

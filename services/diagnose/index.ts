@@ -7,6 +7,13 @@ const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
 });
 
+const corsHeaders = { 
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
 interface Incident {
   pk: string;
   sk: string;
@@ -115,7 +122,7 @@ export async function handler(event: any): Promise<any> {
     if (!rawId) {
       return {
         statusCode: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({ error: 'Missing incident ID' }),
       };
     }
@@ -127,7 +134,7 @@ export async function handler(event: any): Promise<any> {
     if (hashIdx <= 0 || hashIdx === incidentId.length - 1) {
       return {
         statusCode: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({ error: 'Invalid incident ID format' }),
       };
     }
@@ -144,7 +151,7 @@ export async function handler(event: any): Promise<any> {
     if (!incident) {
       return {
         statusCode: 404,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({ error: 'Incident not found' }),
       };
     }
@@ -174,7 +181,7 @@ export async function handler(event: any): Promise<any> {
 
     return {
       statusCode: 200,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({
         diagnosisId: `diag-${Date.now()}`,
         incidentId,
@@ -186,7 +193,7 @@ export async function handler(event: any): Promise<any> {
     console.error('Error diagnosing incident:', err);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Failed to diagnose incident', details: err.message }),
     };
   }

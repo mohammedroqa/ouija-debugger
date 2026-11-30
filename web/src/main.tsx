@@ -59,11 +59,17 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     const r = await fetch(`${API_URL}${path}`, init);
     if (!r.ok) {
-      throw new Error(`${r.status} ${r.statusText}`);
+      const errorText = await r.text().catch(() => '');
+      throw new Error(`HTTP ${r.status}: ${r.statusText} ${errorText}`);
     }
     return r.json() as Promise<T>;
   } catch (err: any) {
     console.error(`API Error [${path}]:`, err);
+    // Don't expose full URL in user-facing error
+    const isNetworkError = err.message?.includes('NetworkError') || err.name === 'TypeError';
+    if (isNetworkError) {
+      throw new Error('Network error. Please check your internet connection and try again.');
+    }
     throw err;
   }
 }
@@ -441,7 +447,7 @@ function SimulatePanel({ onClose, onSimulated }: {
       setResult(msg);
       onSimulated(msg);
     } catch (err: any) {
-      setResult(`Error: ${err.message}. Make sure the API is accessible at ${API_URL}.`);
+      setResult(`Error: ${err.message}`);
     } finally {
       setBusy(false);
     }

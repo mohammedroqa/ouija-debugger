@@ -11,6 +11,13 @@ import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 
 const lambdaClient = new LambdaClient({});
 
+const corsHeaders = { 
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
+
 const SCENARIO_TEMPLATES: Record<string, LogScenario> = {
   'db-connection-failed': {
     service: 'ouija-api',
@@ -152,7 +159,7 @@ export async function handler(event: any): Promise<any> {
     } else {
       return {
         statusCode: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({
           error: `Unknown scenario "${scenarioName}". Valid: ${Object.keys(SCENARIO_TEMPLATES).join(', ')}`,
         }),
@@ -162,7 +169,7 @@ export async function handler(event: any): Promise<any> {
     if (!ingestFunctionName) {
       return {
         statusCode: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({ error: 'INGEST_FUNCTION_NAME env var not set' }),
       };
     }
@@ -182,7 +189,7 @@ export async function handler(event: any): Promise<any> {
       const errorPayload = result.Payload ? JSON.parse(Buffer.from(result.Payload).toString()) : {};
       return {
         statusCode: 502,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({
           error: 'Ingest function error',
           details: errorPayload,
@@ -206,7 +213,7 @@ export async function handler(event: any): Promise<any> {
     console.error('Simulate error:', err);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Simulation failed', details: err.message }),
     };
   }
