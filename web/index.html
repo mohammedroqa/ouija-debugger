@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ouija Debugger — Séance Board</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        background: #14100c;
+        color: #c9a24b;
+        font-family: 'IM Fell English', serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* Keyboard-focus visible ring */
+      :focus-visible {
+        outline: 2px solid #7dffb2;
+        outline-offset: 2px;
+      }
+
+      /* Hover states for cards and buttons */
+      button:hover:not(:disabled) {
+        box-shadow: 0 0 14px rgba(201, 162, 75, 0.35);
+        background: #2a241b;
+      }
+      button:active:not(:disabled) { transform: translateY(1px); }
+      button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+      [role="button"]:hover,
+      [role="button"]:focus-visible {
+        border-color: #c9a24b !important;
+        box-shadow: 0 0 10px rgba(201, 162, 75, 0.2);
+      }
+
+      @keyframes flicker {
+        0%, 100% { opacity: 1; }
+        45%       { opacity: 0.65; }
+        70%       { opacity: 0.9; }
+      }
+
+      /* Scrollbar styling */
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: #1a1510; }
+      ::-webkit-scrollbar-thumb { background: #c9a24b44; border-radius: 3px; }
+
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

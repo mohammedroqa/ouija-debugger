@@ -1,0 +1,33 @@
+{
+  "project": "ouija-debugger",
+  "task": "Task 0",
+  "phase": "Baseline Audit & Guardrail Lock",
+  "runId": "task-0-baseline-audit",
+  "timestamp": "2026-11-29T20:40:00+00:00",
+  "status": "completed",
+  "guardrails": {
+    "dailyCapUsd": 5.0,
+    "sandboxOnly": true,
+    "passCriteria": {
+      "errors": 0,
+      "maxLatencyMsNonDiagnosis": 2000,
+      "maxLatencyMsDiagnosis": 20000
+    }
+  },
+  "baselineMetrics": {
+    "cdkSynth": "successful",
+    "helloRouteLatencyMs": 0,
+    "deploymentStatus": "pending"
+  },
+  "artifacts": {
+    "cdkStack": "OuijaStack",
+    "apiEndpoint": "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com"
+  },
+  "repositoryAudit": {
+    "directories": ["infra", "services", "scripts", "web"],
+    "services": ["hello", "victim", "ingest", "api", "diagnose", "shared"],
+    "cdkBootstrap": "ready",
+    "oidcConfigured": false,
+    "githubActionsConfigured": false
+  }
+}

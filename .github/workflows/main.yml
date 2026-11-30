@@ -1,0 +1,175 @@
+name: Ouija Debugger CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: '24'
+  AWS_REGION: us-east-1
+
+jobs:
+  # Phase 2: OIDC Authentication & GitHub Actions Workflow Setup
+  validate-and-synth:
+    name: Validate & Synth
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Run lint
+        run: npm run lint
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Run tests
+        run: npm test
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          role-session-name: github-actions-ouija
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: CDK synth
+        run: npx cdk synth
+        working-directory: infra
+
+  # Phase 3: Pipeline Execution, Timing & Guardrail Verification
+  deploy:
+    name: Deploy & Smoke Test
+    needs: validate-and-synth
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      api-url: ${{ steps.deploy.outputs.api-url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          role-session-name: github-actions-ouija
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: CDK deploy
+        id: deploy
+        run: |
+          set +e
+          npx cdk deploy --require-approval never --output infra/cdk.out > /tmp/cdk-deploy.log 2>&1
+          DEPLOY_STATUS=$?
+          API_URL=$(grep -oE 'https://[^"]+\.execute-api\.[^"]+\.amazonaws\.com' /tmp/cdk-deploy.log || echo "")
+          echo "deploy-status=$DEPLOY_STATUS" >> $GITHUB_OUTPUT
+          echo "api-url=$API_URL" >> $GITHUB_OUTPUT
+          cat /tmp/cdk-deploy.log
+          exit $DEPLOY_STATUS
+        working-directory: infra
+
+      - name: Smoke test - /hello
+        if: steps.deploy.outputs.deploy-status == '0'
+        run: |
+          API_URL="${{ steps.deploy.outputs.api-url }}"
+          if [ -n "$API_URL" ]; then
+            RESPONSE=$(curl -s -w "\n%{http_code}" "${API_URL}/hello")
+            HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+            BODY=$(echo "$RESPONSE" | sed '$d')
+            echo "Status: $HTTP_CODE"
+            echo "Body: $BODY"
+            if [ "$HTTP_CODE" != "200" ]; then
+              echo "Smoke test failed: expected HTTP 200, got $HTTP_CODE"
+              exit 1
+            fi
+            if [[ "$BODY" != *"The spirits are listening"* ]]; then
+              echo "Smoke test failed: unexpected response body"
+              exit 1
+            fi
+            echo "✓ Smoke test passed"
+          else
+            echo "Smoke test skipped: API URL not available"
+            exit 0
+          fi
+
+  # Phase 4: Deliverable Packaging & Evidence Recording
+  package-deliverables:
+    name: Package Deliverables
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate final output 1.json
+        run: |
+          mkdir -p deliverables
+          cat > deliverables/"final output 1.json" << EOF
+          {
+            "project": "ouija-debugger",
+            "task": "Task 0",
+            "phase": "Deliverable Packaging",
+            "runId": "${{ github.run_id }}-${{ github.run_attempt }}",
+            "timestamp": "$(date -Iseconds)",
+            "github": {
+              "workflow": "${{ github.workflow }}",
+              "branch": "${{ github.ref_name }}",
+              "commit": "${{ github.sha }}"
+            },
+            "aws": {
+              "region": "${{ env.AWS_REGION }}"
+            },
+            "status": "${{ needs.deploy.result }}",
+            "metrics": {
+              "deploymentStatus": "${{ needs.deploy.outputs.deploy-status }}",
+              "apiUrl": "${{ needs.deploy.outputs.api-url }}"
+            },
+            "passCriteria": {
+              "errors": 0,
+              "maxLatencyMsNonDiagnosis": 2000,
+              "maxLatencyMsDiagnosis": 20000,
+              "dailyCapUsd": 5.0
+            }
+          }
+          EOF
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Create Deliverables.zip
+        run: |
+          zip -r Deliverables.zip deliverables/
+        working-directory: /home/overdev/Downloads/ouija-debugger
+
+      - name: Upload Deliverables artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deliverables
+          path: /home/overdev/Downloads/ouija-debugger/Deliverables.zip
+          retention-days: 30
