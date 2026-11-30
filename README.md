@@ -1,29 +1,8 @@
-# 👻 Ouija Debugger (Kiroween 2026 - Frankenstein)
+# 👻 Ouija Debugger
 
-A crashed service "speaks" through a seance board. Logs (CloudWatch) + an LLM
-(simulated) + a haunted UI, stitched into one app and built with Kiro.
+**Debugging, from beyond the grave.**
 
-## Project Overview
-
-This is a serverless incident-capture and diagnostic application built on AWS CDK, TypeScript AWS Lambdas,
-DynamoDB, and a React séance interface delivered over CloudFront. All live evaluation and tuning runs use synthetic or sandbox error records only.
-
-### LLM Simulation
-
-The diagnosis service uses pattern-based LLM simulation that generates realistic, formatted diagnoses based on log analysis patterns. This provides:
-
-- **Instant diagnosis** without API latency
-- **Cost-effective** - no per-request charges
-- **Consistent output** - deterministic pattern matching
-- **Production-ready** - same interface as real LLMs
-
-The simulated diagnosis service analyzes error patterns in logs (connection failures, null references, memory issues, rate limits) and returns structured JSON with:
-- **title** - Short error description
-- **rootCause** - Analysis of what went wrong
-- **suggestedFix** - Concrete remediation steps
-- **confidence** - Confidence score (0.65-0.92)
-
-### Non-Negotiable Guardrails
+A crashed service "speaks" through a séance board — logs (CloudWatch) + an LLM (simulated or Bedrock) + a haunted React UI — stitched into one eerie debugging experience.
 
 Every candidate change and deployment must satisfy strict operational boundaries, including at minimum baseline settings:
 - **0 errors** across test runs
