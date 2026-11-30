@@ -4,6 +4,81 @@
 
 A crashed service "speaks" through a séance board — logs (CloudWatch) + an LLM (simulated or Bedrock) + a haunted React UI — stitched into one eerie debugging experience.
 
+## About the Project
+
+### What Inspired This?
+
+I was fascinated by the idea of making debugging feel like a supernatural experience — where error logs are messages from a "haunted" service trying to communicate its problems. The séance board aesthetic transforms the clinical process of debugging into something immersive and memorable.
+
+The project also challenged me to think about **serverless architecture** in a unique way: how can we build a production-ready system that feels like a proof-of-concept experiment?
+
+### What I Learned
+
+Building Ouija Debugger taught me:
+
+- **AWS Serverless Patterns**: How CloudWatch Logs subscriptions trigger Lambda functions, how API Gateway routes HTTP requests to Lambdas, and how DynamoDB conditional writes prevent data races
+- **LLM Integration Patterns**: Even without a real LLM, you can simulate intelligent responses using pattern matching and heuristics — a technique useful for offline testing and development
+- **CORS Configuration**: HTTP API CORS settings differ from REST API, requiring explicit headers in Lambda responses
+- **CDK as Infrastructure-as-Code**: Writing reusable stack constructs with proper resource sharing and permission grants
+
+### How I Built It
+
+**Stack:**
+- **Infra**: AWS CDK v2 (TypeScript) → CloudFormation
+- **Backend**: Lambda (Node.js 20.x) + API Gateway HTTP API + DynamoDB
+- **Frontend**: React + Vite + TypeScript + Canvas 2D
+- **Testing**: Vitest + fast-check (property-based)
+
+**Architecture:**
+
+```
+[Browser] → [API Gateway] → [Lambda Functions]
+                           ├─ Hello: Health check
+                           ├─ Simulate: Inject test logs
+                           ├─ Ingest: Parse CloudWatch logs
+                           ├─ API: Serve incidents
+                           └─ Diagnose: Generate diagnoses
+
+CloudWatch Logs ← Subscription Filter ← Lambda (Ingest)
+                      ↓
+                DynamoDB (ouija-incidents)
+                      ↓
+                API Gateway ← Browser
+```
+
+**Key Design Decisions:**
+
+1. **Simulated LLM**: Instead of calling Bedrock for every diagnosis, I implemented pattern-based diagnosis that analyzes log messages for keywords (connection, null, memory, rate, etc.) and returns pre-written, realistic diagnoses. This provides:
+   - Instant feedback (no API latency)
+   - Cost savings (no per-request charges)
+   - Predictable behavior for testing
+
+2. **DynamoDB Conditional Writes**: Used `attribute_not_exists(pk)` for creates and `attribute_exists(pk)` for updates to prevent data races when multiple log events arrive simultaneously
+
+3. **60-Second Window Grouping**: Events are grouped by service and 60-second time windows to prevent creating thousands of tiny incidents
+
+4. **Event Capping**: Limited to 50 events per incident and 2000 character message limits to prevent oversized DynamoDB items
+
+### Challenges I Faced
+
+| Challenge | Solution |
+|-----------|----------|
+| **Bedrock Cost** | Replaced with pattern-based simulation that generates diagnoses without AWS API calls |
+| **DynamoDB _version Attribute** | Renamed `_version` to `version` (DynamoDB doesn't allow underscore-prefixed attributes in some contexts) |
+| **CORS Headers Missing** | Added explicit CORS headers to all Lambda responses (HTTP API doesn't auto-add them) |
+| **Log Grouping Race Conditions** | Used DynamoDB conditional writes with bounded retries to handle concurrent writes |
+| **TypeScript Import Issues** | Used `@aws-sdk/lib-dynamodb`'s `DynamoDBDocumentClient` for proper JSON marshalling |
+
+### Tech Debt & Future Improvements
+
+- **Add property-based tests** for log parsing with `fast-check`
+- **Implement real Bedrock integration** as an optional feature flag
+- **Add CloudWatch Alarms** for cost monitoring and error rates
+- **Implement retry logic** for failed CloudWatch log deliveries
+- **Add log preview** to the séance board canvas
+
+## Non-Negotiable Guardrails
+
 Every candidate change and deployment must satisfy strict operational boundaries, including at minimum baseline settings:
 - **0 errors** across test runs
 - Non-diagnosis route latency (`break`, `list`, `get`) under **2,000 ms**
@@ -38,7 +113,7 @@ Task 0 (Setup and Automated Delivery) is complete with:
 - ✅ Deployment verified (hello route smoke test passed)
 - ✅ Deliverables packaged (`Deliverables.zip` with `final output 1.json`)
 
-See `deliberables/final output 1.json` and `Deliverables.zip` for full verification evidence.
+See `deliverables/final output 1.json` and `Deliverables.zip` for full verification evidence.
 
 ## Quick start
 ```bash
