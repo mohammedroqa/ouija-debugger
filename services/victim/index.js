@@ -1,12 +1,12 @@
 exports.handler = async (event) => {
   try {
-    const path = event.path || '/';
-    const httpMethod = event.httpMethod || 'GET';
+    const path = event.rawPath || event.path || '/';
+    const httpMethod = event.requestContext?.http?.method || event.httpMethod || 'GET';
 
     console.log(`Received ${httpMethod} ${path}`);
 
-    // GET /health - Health check
-    if (path === '/health' && httpMethod === 'GET') {
+    // GET /health or /victim/health - Health check
+    if ((path === '/health' || path === '/victim/health') && httpMethod === 'GET') {
       return {
         statusCode: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -14,8 +14,8 @@ exports.handler = async (event) => {
       };
     }
 
-    // POST /break - Trigger error
-    if (path === '/break' && httpMethod === 'POST') {
+    // POST /break or /victim/break - Trigger error
+    if ((path === '/break' || path === '/victim/break') && httpMethod === 'POST') {
       const body = typeof event.body === 'string' ? JSON.parse(event.body) : event.body || {};
       
       const errorData = {

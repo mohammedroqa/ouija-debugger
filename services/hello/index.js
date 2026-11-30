@@ -1,7 +1,7 @@
 exports.handler = async (event) => {
   try {
-    const path = event.path || '/';
-    const httpMethod = event.httpMethod || 'GET';
+    const path = event.rawPath || event.path || '/';
+    const httpMethod = event.requestContext?.http?.method || event.httpMethod || 'GET';
 
     console.log(`Received ${httpMethod} ${path}`);
 
