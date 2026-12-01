@@ -195,10 +195,6 @@ jobs:
         run: touch dist/.nojekyll
         working-directory: web
 
-      - name: Create CNAME
-        run: echo "mohammedroqa.github.io" > dist/CNAME
-        working-directory: web
-
       - name: Verify web dist
         run: |
           echo "Contents of web/dist:"
@@ -206,15 +202,6 @@ jobs:
           echo "Contents of web/dist/assets:"
           ls -la dist/assets/
         working-directory: web
-
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v4
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist/
-          retention_days: 1
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
