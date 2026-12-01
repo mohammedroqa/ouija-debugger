@@ -100,3 +100,18 @@ Building Ouija Debugger taught me:
 - Historical diagnosis trend analysis
 - Export diagnoses as JSON/PDF reports
 - Slack/Email notifications for new incidents
+
+## Deployed UI
+
+The web interface is deployed to GitHub Pages:
+
+**[https://mohammedroqa.github.io/ouija-debugger/](https://mohammedroqa.github.io/ouija-debugger/)**
+
+The React séance board shows:
+- Real-time incident list with status badges
+- Canvas-based séance board with letters A-Z, 0-9, YES/NO/GOODBYE
+- Planchette animation that spells out diagnoses
+- Trigger error and summon incidents controls
+- Diagnosis panel with plain-text output
+
+---
