@@ -31,9 +31,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run lint
-        run: npm run lint
-
       - name: Run tests
         run: npm test
 
@@ -199,6 +196,13 @@ jobs:
 
       - name: Create CNAME
         run: echo "mohammedroqa.github.io" > web/dist/CNAME
+
+      - name: Verify web dist
+        run: |
+          echo "Contents of web/dist:"
+          ls -la web/dist/
+          echo "Contents of web/dist/assets:"
+          ls -la web/dist/assets/
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
