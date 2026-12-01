@@ -167,9 +167,8 @@ jobs:
   # Phase 5: Deploy Web Interface to GitHub Pages
   deploy-web:
     name: Deploy Web UI
-    needs: validate-and-synth
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && (needs.validate-and-synth.result == 'success' || needs.validate-and-synth.result == 'skipped' || needs.validate-and-synth.result == 'failure')
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       pages: write
