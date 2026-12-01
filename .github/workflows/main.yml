@@ -188,7 +188,7 @@ jobs:
         working-directory: web
 
       - name: Build web interface
-        run: npm run build
+        run: npx tsc && npx vite build
         working-directory: web
 
       - name: Create .nojekyll
