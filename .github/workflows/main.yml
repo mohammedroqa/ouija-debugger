@@ -192,17 +192,20 @@ jobs:
         working-directory: web
 
       - name: Create .nojekyll
-        run: touch web/dist/.nojekyll
+        run: touch dist/.nojekyll
+        working-directory: web
 
       - name: Create CNAME
-        run: echo "mohammedroqa.github.io" > web/dist/CNAME
+        run: echo "mohammedroqa.github.io" > dist/CNAME
+        working-directory: web
 
       - name: Verify web dist
         run: |
           echo "Contents of web/dist:"
-          ls -la web/dist/
+          ls -la dist/
           echo "Contents of web/dist/assets:"
-          ls -la web/dist/assets/
+          ls -la dist/assets/
+        working-directory: web
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
