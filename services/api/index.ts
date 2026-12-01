@@ -23,11 +23,15 @@ interface Incident {
 
 function parseIncidentId(rawId: string): { pk: string; sk: string } | null {
   const decoded = decodeURIComponent(rawId);
-  const lastHash = decoded.lastIndexOf('#');
-  if (lastHash <= 0 || lastHash === decoded.length - 1) return null;
+  // Incident ID format: service#timestamp#incident-timestamp
+  // Example: ouija-api#1796168160000#incident-1796168160000
+  const firstHash = decoded.indexOf('#');
+  if (firstHash <= 0) return null;
+  const secondHash = decoded.indexOf('#', firstHash + 1);
+  if (secondHash <= 0 || secondHash === decoded.length - 1) return null;
   return {
-    pk: decoded.slice(0, lastHash),
-    sk: decoded.slice(lastHash + 1),
+    pk: decoded.slice(0, secondHash),
+    sk: decoded.slice(secondHash + 1),
   };
 }
 

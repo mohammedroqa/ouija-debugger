@@ -1,9 +1,10 @@
 {
+  "project": "ouija-debugger",
   "dailyCapUsd": 5.0,
   "sandboxOnly": true,
   "passCriteria": {
     "errors": 0,
     "maxLatencyMsNonDiagnosis": 2000,
-    "maxLatencyMsDiagnosis": 20000
+    "maxLatencyMsDiagnosis": 5000
   }
 }

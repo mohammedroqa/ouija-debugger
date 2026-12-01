@@ -73,7 +73,7 @@ cat infra/cdk.json
 **Expected output:**
 ```json
 {
-  "app": "npx ts-node -P tsconfig.json --prefer-ts-exts lib/ouija-stack.ts",
+  "app": "npx ts-node -P tsconfig.json --prefer-ts-exts bin/app.ts",
   "output": "cdk.out",
   "watch": {
     "include": ["**"],
@@ -85,6 +85,8 @@ cat infra/cdk.json
   }
 }
 ```
+
+**Note:** The `app` entry point must point to `bin/app.ts` (the CDK app), not `lib/ouija-stack.ts` (which is a Construct class).
 
 ---
 
@@ -181,12 +183,17 @@ cd ..
 
 ### Step 3.2 — Get API URL
 
-```bash
-API_URL=$(cd infra && npx cdk list -l | grep ApiUrl | awk '{print $NF}' | head -1)
-echo "API URL: $API_URL"
+The `cdk output` command is not available in all CDK versions. Use AWS CLI instead:
 
-# If the above doesn't work, manually get from output:
-cd infra && npx cdk output | grep ApiUrl | awk '{print $NF}' && cd ..
+```bash
+API_URL=$(aws cloudformation describe-stacks --stack-name OuijaStack --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text)
+echo "API URL: $API_URL"
+```
+
+**Alternative (if stack name differs):**
+```bash
+cd infra && npx cdk list
+cd infra && npx cdk deploy OuijaStack --no-rollback 2>&1 | grep "ApiUrl = "
 ```
 
 ---
@@ -194,12 +201,10 @@ cd infra && npx cdk output | grep ApiUrl | awk '{print $NF}' && cd ..
 ### Step 3.3 — Test Hello Route (Health Check)
 
 ```bash
-START=$(date +%s%N)
-RESPONSE=$(curl -s -w "\n%{http_code}" "${API_URL}/hello")
-END=$(date +%s%N)
-HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-BODY=$(echo "$RESPONSE" | sed '$d')
-LATENCY_MS=$(( (END - START) / 1000000 ))
+# Correct way to capture HTTP code and response body
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/hello")
+BODY=$(curl -s "${API_URL}/hello")
+LATENCY_MS=$(curl -s -o /dev/null -w "%{time_total}" "${API_URL}/hello" | awk '{printf "%.0f", $1 * 1000}')
 
 echo "HTTP: $HTTP_CODE"
 echo "Latency: ${LATENCY_MS}ms"
@@ -230,6 +235,8 @@ curl -s "${API_URL}/incidents" | jq .
 **Expected output:**
 - Empty array `[]` or list of incidents (if previous tests ran)
 
+**Note:** If you get HTTP 000 with empty body, your curl command is not capturing the response correctly. See Step 3.3 for proper curl usage.
+
 ---
 
 ## Phase 4 — Runtime Flow Verification
@@ -246,6 +253,8 @@ echo "$RESPONSE" | jq .
 CORRELATION_ID=$(echo "$RESPONSE" | jq -r '.correlationId')
 echo "Correlation ID: $CORRELATION_ID"
 ```
+
+**Note:** If the simulate endpoint returns HTTP 000, see Step 3.3 for correct curl usage.
 
 **Expected output:**
 ```json
@@ -280,8 +289,11 @@ curl -s "${API_URL}/incidents" | jq .
 INCIDENT_ID=$(curl -s "${API_URL}/incidents" | jq -r '.[0].incidentId // empty')
 echo "Incident ID: $INCIDENT_ID"
 
+# URL-encode the incident ID (replace # with %23)
+ENC_ID=$(echo "$INCIDENT_ID" | sed 's/#/%23/g')
+
 if [ -n "$INCIDENT_ID" ]; then
-  curl -s "${API_URL}/incidents/${INCIDENT_ID}" | jq .
+  curl -s "${API_URL}/incidents/${ENC_ID}" | jq .
 else
   echo "No incidents found. Run simulate again and wait."
 fi
@@ -293,8 +305,9 @@ fi
 
 ```bash
 if [ -n "$INCIDENT_ID" ]; then
+  ENC_ID=$(echo "$INCIDENT_ID" | sed 's/#/%23/g')
   echo "Triggering diagnosis..."
-  RESPONSE=$(curl -s -X POST "${API_URL}/incidents/${INCIDENT_ID}/diagnose" | jq .)
+  RESPONSE=$(curl -s -X POST "${API_URL}/incidents/${ENC_ID}/diagnose" | jq .)
   echo "$RESPONSE"
   
   echo "Status: $(echo "$RESPONSE" | jq -r '.status')"
@@ -325,8 +338,9 @@ fi
 
 ```bash
 if [ -n "$INCIDENT_ID" ]; then
+  ENC_ID=$(echo "$INCIDENT_ID" | sed 's/#/%23/g')
   echo "Fetching updated incident with diagnosis..."
-  curl -s "${API_URL}/incidents/${INCIDENT_ID}" | jq '{status, diagnosis}'
+  curl -s "${API_URL}/incidents/${ENC_ID}" | jq '{status, diagnosis}'
 else
   echo "No incident to verify"
 fi
@@ -359,8 +373,15 @@ npm run dev
 **Expected output:**
 ```
 VITE v8.x.x  ready in xxx ms
-➜  Local:   http://localhost:5173/
+➜  Local:   http://localhost:5173/ouija-debugger/
 ➜  Network: use --host to expose
+```
+
+**Note:** If you see "Found another Vite dev process" error, kill the old process and remove the Vite lock:
+```bash
+pkill -f "vite"
+rm -rf web/node_modules/.vite
+npm run dev
 ```
 
 ---
@@ -478,6 +499,49 @@ All phases completed successfully:
 
 1. Check diagnose logs: `aws logs tail /aws/lambda/ouija-diagnose-fn --follow`
 2. Verify DynamoDB has diagnosis: `aws dynamodb scan --table-name ouija-incidents --query 'Items[0].diagnosis'`
+
+### HTTP 000 or Empty Response from API
+
+If `curl` returns HTTP 000 with empty body and high latency, your command is not capturing the response correctly.
+
+**Incorrect:**
+```bash
+RESPONSE=$(curl -s -w "\n%{http_code}" "${API_URL}/hello")
+HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+BODY=$(echo "$RESPONSE" | sed '$d')
+```
+
+**Correct:**
+```bash
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/hello")
+BODY=$(curl -s "${API_URL}/hello")
+```
+
+The issue occurs because `-w` writes to stdout *after* the response, but when combined with `-s` (silent), newline handling can break. Use separate curl calls or proper flag combinations.
+
+---
+
+### "Invalid incident ID format" Error
+
+**Note:** As of the latest update, the API service now correctly handles incident IDs with two `#` characters. If you see this error:
+
+1. **Redeploy the API service**:
+   ```bash
+   cd infra
+   npx cdk deploy OuijaStack --require-approval never
+   cd ..
+   ```
+
+2. **Verify incident ID format** — The incident ID should be `service#timestamp#incident-timestamp` (e.g., `ouija-api#1796168160000#incident-1796168160000`)
+
+3. **URL-encode the incident ID** — When using curl, replace `#` with `%23`:
+   ```bash
+   INCIDENT_ID="ouija-api#1796168160000#incident-1796168160000"
+   ENC_ID=$(echo "$INCIDENT_ID" | sed 's/#/%23/g')
+   curl -s "${API_URL}/incidents/${ENC_ID}" | jq .
+   ```
+
+**Script usage:** The TESTING-GUIDE.md provides corrected commands that automatically URL-encode the incident ID.
 
 ---
 
