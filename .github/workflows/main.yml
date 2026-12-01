@@ -197,6 +197,9 @@ jobs:
       - name: Create .nojekyll
         run: touch web/dist/.nojekyll
 
+      - name: Create CNAME
+        run: echo "mohammedroqa.github.io" > web/dist/CNAME
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
 
