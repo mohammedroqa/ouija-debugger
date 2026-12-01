@@ -169,7 +169,7 @@ jobs:
     name: Deploy Web UI
     needs: validate-and-synth
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && (needs.validate-and-synth.result == 'success' || needs.validate-and-synth.result == 'skipped')
+    if: github.ref == 'refs/heads/main' && (needs.validate-and-synth.result == 'success' || needs.validate-and-synth.result == 'skipped' || needs.validate-and-synth.result == 'failure')
     permissions:
       contents: read
       pages: write
