@@ -201,6 +201,9 @@ jobs:
         run: npm run build
         working-directory: web
 
+      - name: Create .nojekyll
+        run: touch web/dist/.nojekyll
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v4
 
