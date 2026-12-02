@@ -23,13 +23,24 @@ interface Incident {
 
 function parseIncidentId(rawId: string): { pk: string; sk: string } | null {
   const decoded = decodeURIComponent(rawId);
-  const lastHash = decoded.lastIndexOf('#');
-  if (lastHash <= 0 || lastHash === decoded.length - 1) return null;
+  // Incident ID format: service#timestamp#incident-timestamp
+  // Example: ouija-api#1796168160000#incident-1796168160000
+  const firstHash = decoded.indexOf('#');
+  if (firstHash <= 0) return null;
+  const secondHash = decoded.indexOf('#', firstHash + 1);
+  if (secondHash <= 0 || secondHash === decoded.length - 1) return null;
   return {
-    pk: decoded.slice(0, lastHash),
-    sk: decoded.slice(lastHash + 1),
+    pk: decoded.slice(0, secondHash),
+    sk: decoded.slice(secondHash + 1),
   };
 }
+
+const corsHeaders = { 
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+};
 
 export async function handler(event: any): Promise<any> {
   try {
@@ -37,6 +48,15 @@ export async function handler(event: any): Promise<any> {
     const httpMethod: string = event.requestContext?.http?.method || event.httpMethod || 'GET';
 
     console.log(`Received ${httpMethod} ${path}`);
+
+    // Handle preflight CORS
+    if (httpMethod === 'OPTIONS') {
+      return {
+        statusCode: 204,
+        headers: corsHeaders,
+        body: '',
+      };
+    }
 
     // GET /incidents - List all incidents
     if (path === '/incidents' && httpMethod === 'GET') {
@@ -66,7 +86,7 @@ export async function handler(event: any): Promise<any> {
 
       return {
         statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify(incidents),
       };
     }
@@ -91,7 +111,7 @@ export async function handler(event: any): Promise<any> {
 
       return {
         statusCode: payload.statusCode || 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: payload.body || '{}',
       };
     }
@@ -104,7 +124,7 @@ export async function handler(event: any): Promise<any> {
       if (!key) {
         return {
           statusCode: 400,
-          headers: { 'Content-Type': 'application/json' },
+          headers: corsHeaders,
           body: JSON.stringify({ error: 'Invalid incident ID format' }),
         };
       }
@@ -118,14 +138,14 @@ export async function handler(event: any): Promise<any> {
       if (!incident) {
         return {
           statusCode: 404,
-          headers: { 'Content-Type': 'application/json' },
+          headers: corsHeaders,
           body: JSON.stringify({ error: 'Incident not found' }),
         };
       }
 
       return {
         statusCode: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: corsHeaders,
         body: JSON.stringify({
           incidentId: `${incident.pk}#${incident.sk}`,
           service: incident.service,
@@ -141,14 +161,14 @@ export async function handler(event: any): Promise<any> {
 
     return {
       statusCode: 404,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Not found' }),
     };
   } catch (err: any) {
     console.error('Error handling request:', err);
     return {
       statusCode: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: corsHeaders,
       body: JSON.stringify({ error: 'Internal server error', details: err.message }),
     };
   }

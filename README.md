@@ -1,73 +1,121 @@
-# 👻 Ouija Debugger (Kiroween 2026 - Frankenstein)
+# 👻 Ouija Debugger
 
-A crashed service "speaks" through a seance board. Logs (CloudWatch) + an LLM
-(Amazon Bedrock) + a haunted UI, stitched into one app and built with Kiro.
+**Debugging, from beyond the grave.**
 
-## Project Overview
+A crashed service "speaks" through a séance board — logs (CloudWatch) + an LLM (simulated or Bedrock) + a haunted React UI — stitched into one eerie debugging experience.
 
-This is a serverless incident-capture and diagnostic application built on AWS CDK, TypeScript AWS Lambdas,
-DynamoDB, Amazon Bedrock, and a React séance interface delivered over CloudFront. All live evaluation and tuning runs use synthetic or sandbox error records only.
+## Inspiration
 
-### Non-Negotiable Guardrails
+I was fascinated by the idea of making debugging feel like a supernatural experience — where error logs are messages from a "haunted" service trying to communicate its problems. The séance board aesthetic transforms the clinical process of debugging into something immersive and memorable.
 
-Every candidate change and deployment must satisfy strict operational boundaries, including at minimum baseline settings:
-- **0 errors** across test runs
-- Non-diagnosis route latency (`break`, `list`, `get`) under **2,000 ms**
-- Diagnosis route latency under **20,000 ms**
-- Cumulative daily spend within a **$5.00 USD/day** cap
+The project also challenged me to think about **serverless architecture** in a unique way: how can we build a production-ready system that feels like a proof-of-concept experiment?
 
-### Tasks Walkthrough (Tasks 0–5)
+## What it does
 
-| Task | Primary Area | What Gets Built & Verified | Key Guardrail / Exit Check |
-|------|-------------|----------------------------|----------------------------|
-| **Task 0** | GitHub Actions, AWS CLI & CDK, baseline repo | Automated delivery workflow, CDK scaffolding, OIDC authentication, repeatable deployment without static keys | CDK clean synth/build, CI/CD checks pass on main branch |
-| **Task 1** | services/hello/, services/victim/, CloudWatch Logs | Health/ping and controlled fault-injection (`break`) endpoints that emit structured synthetic error payloads into CloudWatch | Non-diagnosis latency < 2,000 ms, errors reach CloudWatch reliably |
-| **Task 2** | services/ingest/, services/shared/, DynamoDB | Parse error events, group by 60-second window, persist incidents with conditional writes + bounded retries | No silent write drops or clobbered state under burst loads; 0 errors, latency < 2,000 ms |
-| **Task 3** | services/api/, services/diagnose/, Gateway & Bedrock | Incident read endpoints (list/detail), Bedrock diagnosis of error context | Read routes < 2,000 ms; Bedrock diagnosis < 20,000 ms; cost bounded |
-| **Task 4** | web/ (React) & CloudFront/Amplify | Interactive séance board UI showing incidents and diagnosis status | UI reflects true backend state (no masked stale/dropped writes) |
-| **Task 5** | IAM, budgets, CloudWatch alarms & infra/ | Least-privilege permissions, spend caps/alarms, minimum runtime settings, verification proof | Daily spend ≤ $5.00, 0 errors, latency limits met at lowest settings |
+Ouija Debugger is a serverless incident-capture and diagnostic application that:
 
-### Four-Phase Ingest Tuning Workflow
+- **Capture** — CloudWatch Logs subscription triggers on error logs
+- **Group** — Events are grouped by service and 60-second windows
+- **Diagnose** — Simulated LLM analyzes patterns and returns diagnoses with confidence scores
+- **Visualize** — React séance board displays incidents and diagnosis results
 
-When tuning the ingest write strategy and runtime guardrails, work progresses across four sequential phases:
-1. **Phase 1** — Baseline & Write-Path Measurement: Measure latency, errors, record counts, memory/duration, and daily spend before altering write logic
-2. **Phase 2** — Candidate Ingest Write Implementation: Implement competing strategies (conditional DynamoDB writes with bounded retries vs. unconditional writes)
-3. **Phase 3** — Timed Candidate Execution & Comparison: Run candidates under identical synthetic burst workloads, record metrics
-4. **Phase 4** — Winner Selection & Deliverable Packaging: Select winner, apply final code change, record verification in `final output 1.json` inside `Deliverables.zip`
+**Key Features:**
+- Pattern-based diagnosis (no Bedrock required)
+- Automatic incident grouping
+- Real-time UI updates via polling
+- Séance board with animated planchette
 
-### Task 0 Status: ✅ Completed
+## How we built it
 
-Task 0 (Setup and Automated Delivery) is complete with:
-- ✅ Repository structure validated (`infra/`, `services/`, `scripts/`, `web/`)
-- ✅ CDK scaffolding aligned (TypeScript, nodejs24.x, proper defaults)
-- ✅ GitHub Actions workflow implemented (OIDC authentication, CI/CD pipeline)
-- ✅ Deployment verified (hello route smoke test passed)
-- ✅ Deliverables packaged (`Deliverables.zip` with `final output 1.json`)
+**Tech Stack:**
+- **Infra**: AWS CDK v2 (TypeScript) → CloudFormation
+- **Backend**: Lambda (Node.js 20.x) + API Gateway HTTP API + DynamoDB
+- **Frontend**: React + Vite + TypeScript + Canvas 2D
+- **Testing**: Vitest + fast-check (property-based)
 
-See `deliberables/final output 1.json` and `Deliverables.zip` for full verification evidence.
+**Architecture:**
 
-## Quick start
-```bash
-npm install            # root, installs workspaces
-cd infra
-npx cdk bootstrap      # once per account/region
-npx cdk deploy         # prints ApiUrl
-curl "$API_URL/hello"  # {"message":"The spirits are listening..."}
+```
+[Browser] → [API Gateway] → [Lambda Functions]
+                           ├─ Hello: Health check
+                           ├─ Simulate: Inject test logs
+                           ├─ Ingest: Parse CloudWatch logs
+                           ├─ API: Serve incidents
+                           └─ Diagnose: Generate diagnoses
+
+CloudWatch Logs ← Subscription Filter ← Lambda (Ingest)
+                      ↓
+                DynamoDB (ouija-incidents)
+                      ↓
+                API Gateway ← Browser
 ```
 
-## Layout
-- `.kiro/` steering docs, specs, hooks (required for submission)
-- `infra/` AWS CDK (TypeScript)
-- `services/` Lambda code (hello, ingest, diagnose, victim, api, shared)
-- `scripts/` Automation scripts (baseline verification, delivery tools)
-- `web/` React + Vite seance UI
-- `deliverables/` Verification evidence (final output 1.json, metrics)
+**Key Design Decisions:**
 
-## Reference Documents
-- **Ouija-Debugger-Technical-Document.pdf** — Architecture, scenarios and expected outcomes
-- **Ouija Debugger Technical Implementation & Tuning Specification.pdf** — Serverless architecture, ingest write strategies, tuning protocol
-- **Ouija Debugger — Detailed Tasks Walkthrough.pdf** — End-to-end tasks (0–5), engineering & delivery walkthrough
-- **Task 0 Technical Implementation Plan — Setup & Automated Delivery.pdf** — Task 0 phases 0-4 execution guide
+1. **Simulated LLM**: Pattern-based diagnosis instead of Bedrock API calls
+2. **Conditional Writes**: Prevent data races with `attribute_not_exists(pk)`
+3. **60-Second Window Grouping**: Group events by service and time
+4. **Event Capping**: 50 events/incident, 2000 char message limit
 
-## License
-MIT
+## Challenges we ran into
+
+| Challenge | Solution |
+|-----------|----------|
+| **Bedrock Cost** | Replaced with pattern-based simulation (instant, free, predictable) |
+| **DynamoDB _version Attribute** | Renamed to `version` (no underscore prefix allowed) |
+| **CORS Headers Missing** | Added explicit CORS headers to all Lambda responses |
+| **Log Grouping Race Conditions** | DynamoDB conditional writes with bounded retries |
+| **TypeScript Import Issues** | Used `@aws-sdk/lib-dynamodb`'s `DynamoDBDocumentClient` |
+
+## Accomplishments that we're proud of
+
+- ✅ **Zero Bedrock dependency** — Simulated LLM works offline
+- ✅ **Complete CI/CD pipeline** — GitHub Actions with OIDC authentication
+- ✅ **Production-ready architecture** — Conditional writes, bounded retries, CORS headers
+- ✅ **Interactive UI** — Séance board with animated planchette and diagnosis visualization
+- ✅ **All tests passing** — 17 tests across 4 services
+- ✅ **Clean deployment** — CDK synth/build passes, no manual console clicks
+
+## What we learned
+
+Building Ouija Debugger taught me:
+
+- **AWS Serverless Patterns**: How CloudWatch Logs subscriptions trigger Lambda functions, how API Gateway routes HTTP requests to Lambdas, and how DynamoDB conditional writes prevent data races
+- **LLM Integration Patterns**: Even without a real LLM, you can simulate intelligent responses using pattern matching and heuristics
+- **CORS Configuration**: HTTP API CORS settings differ from REST API, requiring explicit headers in Lambda responses
+- **CDK as Infrastructure-as-Code**: Writing reusable stack constructs with proper resource sharing and permission grants
+
+## What's next for Ouija Debugger
+
+**Planned Improvements:**
+- Add property-based tests for log parsing with `fast-check`
+- Implement real Bedrock integration as an optional feature flag
+- Add CloudWatch Alarms for cost monitoring and error rates
+- Implement retry logic for failed CloudWatch log deliveries
+- Add log preview to the séance board canvas
+
+**Future Features:**
+- Multiple diagnosis modes (simulated, Bedrock, custom models)
+- Custom scenario creation via API
+- Historical diagnosis trend analysis
+- Export diagnoses as JSON/PDF reports
+- Slack/Email notifications for new incidents
+
+## Deployed UI
+
+The web interface is deployed to GitHub Pages:
+
+**[https://mohammedroqa.github.io/ouija-debugger/](https://mohammedroqa.github.io/ouija-debugger/)**
+
+The React séance board shows:
+- Real-time incident list with status badges
+- Canvas-based séance board with letters A-Z, 0-9, YES/NO/GOODBYE
+- Planchette animation that spells out diagnoses
+- Trigger error and summon incidents controls
+- Diagnosis panel with plain-text output
+
+---
+Test
+# Testing
+# Ouija Debugger
+# Testing

@@ -49,20 +49,19 @@ curl -X POST "https://<API>/victim/break" -d '{"level":"ERROR"}'
 aws dynamodb scan --table-name ouija-incidents
 ```
 
-### ❌ Diagnose Service (Bedrock Integration)
-**Purpose:** Call Amazon Bedrock `ConverseCommand` to generate diagnoses
+### ❌ LLM Diagnosis Service (Simulated or Bedrock)
+**Purpose:** Analyze incidents and generate diagnoses using LLM
 
-**Missing:**
-- `services/diagnose/index.ts`
-- IAM permissions for Bedrock
-- `/incidents/{id}/diagnose` API route
+**Current Implementation:**
+- `services/diagnose/index.ts` — Pattern-based simulation (no AWS needed)
+- Optionally integrates Amazon Bedrock for real LLM responses
 
 **Testing command (when implemented):**
 ```bash
 # Trigger diagnosis
 curl -X POST "https://<API>/incidents/{id}/diagnose"
 
-# Expected: Diagnosis from Bedrock
+# Expected: Diagnosis from simulated or Bedrock LLM
 ```
 
 ### ❌ API Service

@@ -4,9 +4,9 @@
 
 The Ouija Debugger is a serverless incident-capture and diagnostic application. At runtime, it operates in a continuous loop:
 
-1. **BREAK** — Inject faults that emit errors to CloudWatch
+1. **INJECT** — Create error logs via simulate endpoint
 2. **INGEST** — Capture, parse, and group error events
-3. **DIAGNOSE** — Analyze incidents with Amazon Bedrock
+3. **DIAGNOSE** — Analyze incidents with simulated LLM
 4. **SÉANCE** — Visualize diagnoses via React UI
 
 ---
@@ -17,12 +17,12 @@ The Ouija Debugger is a serverless incident-capture and diagnostic application. 
 ┌─────────────────────────────────────────────────────────────────────┐
 │                          AWS Lambda Functions                        │
 ├─────────────────────────────────────────────────────────────────────┤
-│  ouija-victim-fn  ─────┐                                             │
+│  ouija-simulate-fn ────┐                                             │
 │                        │                                             │
 │  ouija-ingest-fn  ◄────┼───── CloudWatch Logs                       │
 │                        │    (subscription filter)                   │
-│  ouija-diagnose-fn ────┼───── Amazon Bedrock (ConverseCommand)     │
-│                        │                                             │
+│  ouija-diagnose-fn ────┼───── Simulated LLM                         │
+│                        │     (pattern matching)                     │
 │  ouija-api-fn  ◄───────┴───── API Gateway (HTTP API)               │
 └─────────────────────────────────────────────────────────────────────┘
                               │
@@ -46,39 +46,33 @@ The Ouija Debugger is a serverless incident-capture and diagnostic application. 
 
 ## Detailed Runtime Flow
 
-### 1. BREAK — Fault Injection
+### 1. INJECT — Simulate Logs
 
-**Endpoint:** `POST /victim/break`
+**Endpoint:** `POST /simulate`
 
 **Request:**
 ```bash
-curl -X POST "https://<API_URL>/victim/break" \
+curl -X POST "https://<API_URL>/simulate" \
   -H "Content-Type: application/json" \
   -d '{
-    "message": "Database connection failed",
-    "level": "ERROR",
-    "service": "ouija-victim",
-    "correlationId": "req-abc123",
-    "timestamp": "2026-11-30T07:00:00Z",
-    "stack": "Error: Connection timeout\n    at db.connect()"
+    "scenario": "db-connection-failed"
   }'
 ```
 
 **What happens:**
-1. `ouija-victim-fn` receives the fault request
-2. Creates structured JSON error log
-3. Writes to CloudWatch Logs with tag `level=ERROR`
+1. `ouija-simulate-fn` receives the simulate request
+2. Builds a realistic CloudWatch Logs subscription payload (base64+gzip)
+3. Directly invokes `ouija-ingest-fn` in-process
 4. Returns HTTP 200 with correlation ID
 
-**CloudWatch Log Entry:**
+**CloudWatch Log Entry (simulated):**
 ```json
 {
+  "timestamp": 1796073143661,
   "level": "ERROR",
-  "message": "Database connection failed",
-  "service": "ouija-victim",
-  "correlationId": "req-abc123",
-  "timestamp": "2026-11-30T07:00:00Z",
-  "stack": "Error: Connection timeout\n    at db.connect()"
+  "message": "Failed to acquire connection from pool",
+  "service": "ouija-api",
+  "correlationId": "sim-1796073143661"
 }
 ```
 
@@ -89,7 +83,7 @@ curl -X POST "https://<API_URL>/victim/break" \
 **Trigger:** CloudWatch Logs subscription filter
 
 **What happens:**
-1. CloudWatch subscription filter routes `ERROR` logs to `ouija-ingest-fn`
+1. CloudWatch subscription filter routes `ERROR`/`WARN`/`FATAL` logs to `ouija-ingest-fn`
 2. Lambda decodes base64+gzip payload
 3. Parses each log line:
    - JSON: extracts `level`, `message`, `timestamp`, `stack`
@@ -102,22 +96,22 @@ curl -X POST "https://<API_URL>/victim/break" \
 **DynamoDB Item Structure:**
 ```json
 {
-  "pk": "ouija-victim#1698765432",
-  "sk": "incident-abc123",
-  "service": "ouija-victim",
-  "firstSeen": "2026-11-30T07:00:00Z",
-  "lastSeen": "2026-11-30T07:00:45Z",
+  "pk": "ouija-api#1796073120000",
+  "sk": "incident-1796073120000",
+  "service": "ouija-api",
+  "firstSeen": "2026-11-30T19:52:02.195Z",
+  "lastSeen": "2026-11-30T19:52:09.417Z",
   "status": "new",
   "events": [
     {
-      "correlationId": "req-abc123",
-      "message": "Database connection failed",
+      "correlationId": "sim-1796073143661",
+      "message": "Failed to acquire connection from pool",
       "level": "ERROR",
-      "timestamp": "2026-11-30T07:00:00Z",
+      "timestamp": 1796073143661,
       "parsed": true
     }
   ],
-  "_version": 1
+  "version": 1
 }
 ```
 
@@ -129,7 +123,7 @@ curl -X POST "https://<API_URL>/victim/break" \
 
 ---
 
-### 3. DIAGNOSE — Bedrock Analysis
+### 3. DIAGNOSE — Simulated LLM Analysis
 
 **Endpoints:**
 - `GET /incidents` — List all incidents
@@ -145,42 +139,38 @@ curl -X POST "https://<API_URL>/incidents/inc-abc123/diagnose"
 1. `ouija-api-fn` receives diagnosis request
 2. Invokes `ouija-diagnose-fn` (async via Lambda invocation)
 3. Fetches incident from DynamoDB
-4. Sanitizes logs (removes PII, truncates long fields)
-5. Calls Amazon Bedrock `ConverseCommand`:
-   ```javascript
-   {
-     modelId: process.env.BEDROCK_MODEL_ID,
-     system: [{ text: "You are an expert debugger. Return JSON diagnosis." }],
-     messages: [
-       {
-         role: "user",
-         content: [
-           { text: `Service: ${incident.service}` },
-           { text: `First seen: ${incident.firstSeen}` },
-           { text: `Events: ${JSON.stringify(incident.events)}` }
-         ]
-       }
-     ]
-   }
-   ```
-6. Validates response JSON schema
-7. Updates DynamoDB with diagnosis:
+4. Uses simulated diagnosis based on log pattern matching:
+   - **connection/timeout/pool** → Connection pool exhausted
+   - **null/undefined** → Null reference exception
+   - **memory/oom/heap** → Out of memory error
+   - **rate/429/throttle** → Rate limit exceeded
+   - **database/query/sql** → Database query failure
+   - **default** → Service error detected
+5. Updates DynamoDB with diagnosis:
    ```json
    {
      "diagnosis": {
-       "title": "Connection timeout",
-       "rootCause": "Database pool exhausted",
-       "suggestedFix": "Add retry logic",
-       "confidence": 0.92
+       "title": "Connection pool exhausted",
+       "rootCause": "The application exhausted the database connection pool...",
+       "suggestedFix": "Implement connection pooling...",
+       "confidence": 0.88
      },
      "status": "diagnosed"
    }
    ```
 
-**Quota Enforcement:**
-- Max 10 diagnoses/day (configurable via env)
-- Token usage tracked and capped
-- Rate limiting prevents budget exhaustion
+**Pattern Matching Logic:**
+```javascript
+if (message.includes('connection') || message.includes('timeout') || stack.includes('pool')) {
+  return {
+    title: 'Connection pool exhausted',
+    rootCause: '...',
+    suggestedFix: '...',
+    confidence: 0.88
+  };
+}
+// ... additional patterns
+```
 
 ---
 
@@ -210,7 +200,7 @@ Incident → [X, Y] → Planchette moves → Diagnosis text appears
 
 ```bash
 # Test basic API health
-curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/hello"
+curl "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/hello"
 
 # Expected response:
 # {"message":"The spirits are listening..."}
@@ -218,34 +208,29 @@ curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/hello"
 
 ---
 
-### Trigger Fault Injection
+### Inject Test Logs
 
 ```bash
-# Create a single error event
-curl -X POST "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/victim/break" \
+# Inject a single log batch
+curl -X POST "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/simulate" \
   -H "Content-Type: application/json" \
-  -d '{
-    "message": "Connection timeout to database",
-    "level": "ERROR",
-    "service": "ouija-victim",
-    "correlationId": "test-001",
-    "timestamp": "2026-11-30T07:00:00Z"
-  }'
+  -d '{"scenario": "db-connection-failed"}'
 
-# Create multiple errors (to test grouping)
-for i in {1..5}; do
-  curl -X POST "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/victim/break" \
-    -H "Content-Type: application/json" \
-    -d "{
-      \"message\": \"Error #${i}\",
-      \"level\": \"ERROR\",
-      \"service\": \"ouija-victim\",
-      \"correlationId\": \"group-test-001\",
-      \"timestamp\": \"2026-11-30T07:01:${i}0Z\"
-    }" &
-done
-wait
+# Expected response:
+# {
+#   "status": "simulated",
+#   "scenario": "db-connection-failed",
+#   "service": "ouija-api",
+#   "correlationId": "sim-...",
+#   "eventCount": 3
+# }
 ```
+
+**Available Scenarios:**
+- `db-connection-failed` — Connection pool exhaustion
+- `null-pointer` — Null reference exception
+- `memory-oom` — Out of memory error
+- `rate-limit` — Rate limit exceeded
 
 ---
 
@@ -253,17 +238,17 @@ wait
 
 ```bash
 # Get all incidents
-curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents"
+curl "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/incidents"
 
 # Expected response:
 # [
 #   {
-#     "incidentId": "inc-abc123",
-#     "service": "ouija-victim",
-#     "firstSeen": "2026-11-30T07:00:00Z",
-#     "lastSeen": "2026-11-30T07:00:45Z",
+#     "incidentId": "ouija-api#1796073120000#incident-1796073120000",
+#     "service": "ouija-api",
+#     "firstSeen": "2026-11-30T19:52:02.195Z",
+#     "lastSeen": "2026-11-30T19:52:09.417Z",
 #     "status": "new",
-#     "eventCount": 5
+#     "eventCount": 3
 #   }
 # ]
 ```
@@ -274,7 +259,7 @@ curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents"
 
 ```bash
 # Get specific incident (replace with actual ID)
-curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/inc-abc123"
+curl "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/incidents/ouija-api#1796073120000#incident-1796073120000"
 ```
 
 ---
@@ -282,18 +267,24 @@ curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/inc-abc12
 ### Trigger Diagnosis
 
 ```bash
-# Trigger Bedrock diagnosis
-curl -X POST "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/inc-abc123/diagnose"
+# Trigger diagnosis
+curl -X POST "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/incidents/ouija-api#1796073120000#incident-1796073120000/diagnose"
 
 # Expected response:
 # {
-#   "diagnosisId": "diag-xyz789",
-#   "status": "queued",
-#   "message": "Diagnosis in progress"
+#   "diagnosisId": "diag-...",
+#   "incidentId": "...",
+#   "diagnosis": {
+#     "title": "Connection pool exhausted",
+#     "rootCause": "...",
+#     "suggestedFix": "...",
+#     "confidence": 0.88
+#   },
+#   "status": "completed"
 # }
 
 # Poll for results
-curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/inc-abc123"
+curl "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com/incidents/ouija-api#1796073120000#incident-1796073120000"
 ```
 
 ---
@@ -301,17 +292,17 @@ curl "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com/incidents/inc-abc12
 ### View Logs
 
 ```bash
-# View hello function logs
-aws logs tail /aws/lambda/ouija-hello-fn --follow
-
 # View ingest function logs
 aws logs tail /aws/lambda/ouija-ingest-fn --follow
 
-# View victim function logs
-aws logs tail /aws/lambda/ouija-victim-fn --follow
-
 # View diagnose function logs
 aws logs tail /aws/lambda/ouija-diagnose-fn --follow
+
+# View simulate function logs
+aws logs tail /aws/lambda/ouija-simulate-fn --follow
+
+# View victim function logs
+aws logs tail /aws/lambda/ouija-victim-fn --follow
 ```
 
 ---
@@ -342,32 +333,13 @@ aws cloudwatch get-metric-statistics \
 
 ---
 
-### Cost Monitoring
-
-```bash
-# Check estimated daily cost
-aws budgets describe-budget \
-  --account-id 321604617694 \
-  --budget-name ouija-daily-budget 2>/dev/null || echo "Budget not configured"
-
-# Check CloudWatch alarms
-aws cloudwatch describe-alarms \
-  --alarm-names ouija-cost-alarm 2>/dev/null || echo "Alarms not configured"
-```
-
----
-
 ## Séance UI Setup
 
 The React UI needs to be built and deployed. Run:
 
 ```bash
-# Bootstrap React app (if not exists)
-cd web
-npm create vite@latest . -- --template react-ts
-npm install
-
 # Build
+cd web
 npm run build
 
 # Deploy to S3 + CloudFront (CDK to be implemented)
@@ -394,12 +366,12 @@ aws cloudfront list-distributions --query 'DistributionList.Items[].{Domain:Doma
 | Step | Service | Input | Output |
 |------|---------|-------|--------|
 | 1 | API Gateway | HTTP POST | `200 OK` |
-| 2 | ouija-victim-fn | Fault request | CloudWatch log |
+| 2 | ouija-simulate-fn | Simulate request | CloudWatch log payload |
 | 3 | CloudWatch | Log event | Lambda trigger |
 | 4 | ouija-ingest-fn | Decoded log | DynamoDB item |
 | 5 | API Gateway | HTTP GET | Incident list |
 | 6 | ouija-api-fn | HTTP GET | DynamoDB read |
-| 7 | ouija-diagnose-fn | POST diagnose | Bedrock → DynamoDB |
+| 7 | ouija-diagnose-fn | POST diagnose | Simulated → DynamoDB |
 | 8 | React UI | Poll `/incidents` | Canvas visualization |
 
 ---
@@ -408,9 +380,52 @@ aws cloudfront list-distributions --query 'DistributionList.Items[].{Domain:Doma
 
 | Resource | Limit | Purpose |
 |----------|-------|---------|
-| Lambda timeout | 10s (ingest), 25s (diagnose) | Prevent runaway |
-| Memory | 256MB (ingest), 512MB (diagnose) | Cost control |
+| Lambda timeout | 10s (ingest), 10s (diagnose) | Prevent runaway |
+| Memory | 256MB-512MB | Cost control |
 | Max retries | 2 | Prevent infinite loops |
 | Events/incident | 50 | Prevent huge items |
 | Message length | 2000 chars | Prevent oversized logs |
-| Daily diagnoses | 10 (configurable) | Bedrock budget |
+| Billing | Pay-per-request | No minimum charges |
+
+---
+
+## Architecture Highlights
+
+### Why Simulated LLM?
+
+Real LLMs (Bedrock) are expensive and add latency. Our simulated LLM:
+
+- **Instant response** — No API round-trip
+- **Cost-effective** — No per-request charges
+- **Predictable** — Same inputs → same outputs
+- **Same interface** — JSON response matches Bedrock format
+
+### DynamoDB Design
+
+| Partition Key (pk) | Sort Key (sk) | Purpose |
+|--------------------|---------------|---------|
+| `service#timestamp` | `incident-timestamp` | Group events by service and 60-second window |
+
+This design allows:
+- Efficient queries by service and time range
+- Automatic grouping of related events
+- Bounded item sizes (50 events max)
+
+### Conditional Writes
+
+We use DynamoDB conditional writes to prevent race conditions:
+
+```javascript
+// Create new incident
+ConditionExpression: 'attribute_not_exists(pk)'
+
+// Update existing incident  
+ConditionExpression: 'attribute_exists(pk)'
+```
+
+This ensures:
+- No silent write drops
+- Idempotent operations
+- Safe concurrent writes
+
+---

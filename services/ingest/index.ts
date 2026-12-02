@@ -122,7 +122,7 @@ async function putOrUpdateIncidentConditional(events: ParsedLogEvent[]): Promise
       lastSeen: lastSeenIso,
       status: 'new',
       events: events.slice(0, MAX_EVENTS_PER_INCIDENT),
-      _version: 1,
+      version: 1,
     },
     ConditionExpression: 'attribute_not_exists(pk)',
     ReturnValues: 'NONE' as const,
@@ -136,14 +136,16 @@ async function putOrUpdateIncidentConditional(events: ParsedLogEvent[]): Promise
       const updateParams = {
         TableName: process.env.INCIDENTS_TABLE_NAME,
         Key: { pk, sk },
-        UpdateExpression: 'SET #events = list_append(#events, :newEvents), lastSeen = :lastSeen, _version = _version + :inc',
+        UpdateExpression: 'SET #events = list_append(#events, :newEvents), lastSeen = :lastSeen, #ver = if_not_exists(#ver, :zero) + :inc',
         ExpressionAttributeNames: {
           '#events': 'events',
+          '#ver': 'version',
         },
         ExpressionAttributeValues: {
           ':newEvents': events.slice(0, MAX_EVENTS_PER_INCIDENT),
           ':lastSeen': lastSeenIso,
           ':inc': 1,
+          ':zero': 0,
         },
         ConditionExpression: 'attribute_exists(pk)',
         ReturnValues: 'NONE' as const,

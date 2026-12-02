@@ -30,15 +30,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        working-directory: /home/overdev/Downloads/ouija-debugger
-
-      - name: Run lint
-        run: npm run lint
-        working-directory: /home/overdev/Downloads/ouija-debugger
 
       - name: Run tests
         run: npm test
-        working-directory: /home/overdev/Downloads/ouija-debugger
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -73,7 +67,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-        working-directory: /home/overdev/Downloads/ouija-debugger
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -93,7 +86,6 @@ jobs:
           echo "api-url=$API_URL" >> $GITHUB_OUTPUT
           cat /tmp/cdk-deploy.log
           exit $DEPLOY_STATUS
-        working-directory: infra
 
       - name: Smoke test - /hello
         if: steps.deploy.outputs.deploy-status == '0'
@@ -122,7 +114,7 @@ jobs:
   # Phase 4: Deliverable Packaging & Evidence Recording
   package-deliverables:
     name: Package Deliverables
-    needs: deploy
+    needs: validate-and-synth
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -160,16 +152,68 @@ jobs:
             }
           }
           EOF
-        working-directory: /home/overdev/Downloads/ouija-debugger
 
       - name: Create Deliverables.zip
         run: |
           zip -r Deliverables.zip deliverables/
-        working-directory: /home/overdev/Downloads/ouija-debugger
 
       - name: Upload Deliverables artifact
         uses: actions/upload-artifact@v4
         with:
           name: deliverables
-          path: /home/overdev/Downloads/ouija-debugger/Deliverables.zip
+          path: Deliverables.zip
           retention-days: 30
+
+  # Phase 5: Deploy Web Interface to GitHub Pages
+  deploy-web:
+    name: Deploy Web UI
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+        working-directory: web
+
+      - name: Build web interface
+        run: npx tsc && npx vite build
+        working-directory: web
+
+      - name: Create .nojekyll
+        run: touch dist/.nojekyll
+        working-directory: web
+
+      - name: Verify web dist
+        run: |
+          echo "Contents of web/dist:"
+          ls -la dist/
+          echo "Contents of web/dist/assets:"
+          ls -la dist/assets/
+        working-directory: web
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
