@@ -254,9 +254,12 @@ aws dynamodb describe-table --table-name ouija-incidents \
 ### Step 4.3 — Check CloudWatch Log Groups & Subscription Filter
 
 ```bash
-aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/ouija" --query 'logGroups[].logGroupName'
+for fn in ouija-hello-fn ouija-victim-fn ouija-ingest-fn ouija-diagnose-fn ouija-api-fn ouija-simulate-fn; do
+  LG=$(aws lambda get-function --function-name "$fn" --query 'Configuration.LoggingConfig.LogGroup' --output text)
+  echo "$fn -> $LG"
+done
 
-VICTIM_LOG_GROUP=$(aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/OuijaStack-VictimLogs" --query 'logGroups[0].logGroupName' --output text)
+VICTIM_LOG_GROUP=$(aws lambda get-function --function-name ouija-victim-fn --query 'Configuration.LoggingConfig.LogGroup' --output text)
 echo "Victim log group: $VICTIM_LOG_GROUP"
 aws logs describe-subscription-filters --log-group-name "$VICTIM_LOG_GROUP"
 ```
