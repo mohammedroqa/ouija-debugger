@@ -1,7 +1,7 @@
 {
   "project": "ouija-debugger",
-  "task": "Task 0",
-  "description": "Setup and Automated Delivery (GitHub Actions, AWS CLI & CDK, Baseline Repo)",
+  "task": "Task 1",
+  "description": "Log Source & Capture + 4-Phase Verification",
   "dailyCapUsd": 5.0,
   "sandboxOnly": true,
   "passCriteriaLowestSetting": {
@@ -11,35 +11,51 @@
   },
   "runsOrFixes": [
     {
-      "runId": "task-0-run-02",
+      "runId": "task-1-run-01",
       "kind": "task-completion",
-      "timestamp": "2026-12-01T16:10:15-08:00",
+      "timestamp": "2026-12-01T16:35:49-08:00",
       "status": "completed",
       "phases": {
-        "phase0-baseline-audit": {"status": "completed", "description": "Audited repo structure, CDK config, and locked guardrails"},
-        "phase1-cdk-scaffolding": {"status": "completed", "description": "Standardized CDK stack definitions"},
-        "phase2-oidc-github-actions": {"status": "completed", "description": "Implemented OIDC and GitHub Actions"},
-        "phase3-pipeline-verification": {"status": "completed", "description": "Deployed and smoke tested"},
-        "phase4-deliverable-packaging": {"status": "completed", "description": "Packaged verification evidence"}
+        "phase1-baseline-and-handlers": {"status": "completed", "description": "Verified repo layout, locked guardrails, ran unit tests"},
+        "phase2-cdk-oidc-and-capture-wiring": {"status": "completed", "description": "Verified CDK config, nodejs24.x runtime, synth, and OIDC setup"},
+        "phase3-deploy-faults-and-log-capture": {"status": "completed", "description": "Deployed stack, smoke-tested /hello, /victim/break, /simulate, and /diagnose"},
+        "phase4-cost-audit-and-packaging": {"status": "completed", "description": "Verified Lambda/DynamoDB/CloudWatch settings and packaged Deliverables.zip"}
       },
       "lambdaSettings": {
         "ouija-hello-fn": {"memoryMb": 256, "timeoutSec": 5, "runtime": "nodejs24.x"},
+        "ouija-victim-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
         "ouija-ingest-fn": {"memoryMb": 512, "timeoutSec": 10, "runtime": "nodejs24.x"},
         "ouija-diagnose-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
         "ouija-api-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
-        "ouija-victim-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
         "ouija-simulate-fn": {"memoryMb": 256, "timeoutSec": 15, "runtime": "nodejs24.x"}
       },
       "metrics": {
-        "maxMemoryUsedMb": {"hello-fn": 50, "ingest-fn": 60, "diagnose-fn": 55, "api-fn": 45, "victim-fn": 35, "simulate-fn": 40},
-        "durationMs": {"hello-route": 861},
+        "durationMs": {"hello-route": 908},
         "estimatedDailySpendUsd": 0.00,
         "withinDailyCap": true,
         "passedLowestSettingCriteria": true,
-        "latencyWithinThreshold": 8610,
         "diagnosisConfidence": {"min": 0.88, "max": 0.92}
       },
       "incidentsFound": [
+  {
+    "incidentId": "ouija-api#1796171580000#incident-1796171580000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-victim#1796171580000#incident-1796171580000",
+    "status": "new",
+    "service": "ouija-victim",
+    "eventCount": 1,
+    "diagnosis": null
+  },
   {
     "incidentId": "ouija-api#1796168160000#incident-1796168160000",
     "status": "diagnosed",
@@ -161,8 +177,8 @@
         "cdkStack": "OuijaStack",
         "apiUrl": "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com",
         "deliverablesZip": "Deliverables.zip",
-        "incidentCount": 10,
-        "diagnosedCount": 9
+        "incidentCount": 12,
+        "diagnosedCount": 10
       }
     }
   ]
