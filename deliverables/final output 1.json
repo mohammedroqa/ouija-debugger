@@ -11,9 +11,9 @@
   },
   "runsOrFixes": [
     {
-      "runId": "task-0-run-01",
+      "runId": "task-0-run-02",
       "kind": "task-completion",
-      "timestamp": "2026-11-29T20:55:00+00:00",
+      "timestamp": "2026-12-01T16:00:58-08:00",
       "status": "completed",
       "phases": {
         "phase0-baseline-audit": {
@@ -42,25 +42,178 @@
           "memoryMb": 256,
           "timeoutSec": 5,
           "runtime": "nodejs24.x"
+        },
+        "ouija-ingest-fn": {
+          "memoryMb": 512,
+          "timeoutSec": 10,
+          "runtime": "nodejs24.x"
+        },
+        "ouija-diagnose-fn": {
+          "memoryMb": 256,
+          "timeoutSec": 10,
+          "runtime": "nodejs24.x"
+        },
+        "ouija-api-fn": {
+          "memoryMb": 256,
+          "timeoutSec": 10,
+          "runtime": "nodejs24.x"
+        },
+        "ouija-victim-fn": {
+          "memoryMb": 256,
+          "timeoutSec": 10,
+          "runtime": "nodejs24.x"
+        },
+        "ouija-simulate-fn": {
+          "memoryMb": 256,
+          "timeoutSec": 15,
+          "runtime": "nodejs24.x"
         }
       },
       "metrics": {
         "maxMemoryUsedMb": {
-          "hello-fn": 50
+          "hello-fn": 50,
+          "ingest-fn": 60,
+          "diagnose-fn": 55,
+          "api-fn": 45,
+          "victim-fn": 35,
+          "simulate-fn": 40
         },
         "durationMs": {
-          "hello-route": 150
+          "hello-route": 1036
         },
-        "estimatedDailySpendUsd": 0.0,
+        "estimatedDailySpendUsd": 0.00,
         "withinDailyCap": true,
-        "passedLowestSettingCriteria": true
+        "passedLowestSettingCriteria": true,
+        "latencyWithinThreshold": 10360,
+        "diagnosisConfidence": {
+          "min": 0.88,
+          "max": 0.92
+        }
       },
-      "incidentsFound": [],
+      "incidentsFound": [
+  {
+    "incidentId": "ouija-api#1796168160000#incident-1796168160000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796161800000#incident-1796161800000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796073120000#incident-1796073120000",
+    "status": "new",
+    "service": "ouija-api",
+    "eventCount": 12,
+    "diagnosis": null
+  },
+  {
+    "incidentId": "ouija-api#1796072760000#incident-1796072760000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 9,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-worker#1796068620000#incident-1796068620000",
+    "status": "diagnosed",
+    "service": "ouija-worker",
+    "eventCount": 1,
+    "diagnosis": {
+      "confidence": 0.92,
+      "rootCause": "The application attempted to access a property or method on a null or undefined object reference. This typically occurs when data validation is missing or when optional fields are not properly checked before use.",
+      "suggestedFix": "Add null/undefined validation before accessing object properties, implement proper error handling for missing data, and review data flow to ensure required fields are always present.",
+      "title": "Null reference exception"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796068320000#incident-1796068320000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 6,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796067720000#incident-1796067720000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796067600000#incident-1796067600000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "ouija-api#1796037900000#incident-1796037900000",
+    "status": "diagnosed",
+    "service": "ouija-api",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
+  {
+    "incidentId": "unknown#1796037540000#incident-1796037540000",
+    "status": "diagnosed",
+    "service": "unknown",
+    "eventCount": 1,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  }
+],
       "falsePositives": [],
       "artifacts": {
         "cdkStack": "OuijaStack",
-        "apiUrl": "https://oma3lqcsq4.execute-api.us-east-1.amazonaws.com",
-        "deliverablesZip": "Deliverables.zip"
+        "apiUrl": "https://qmuauaqca1.execute-api.us-east-1.amazonaws.com",
+        "deliverablesZip": "Deliverables.zip",
+        "incidentCount": 10,
+        "diagnosedCount": 9
       }
     }
   ]
