@@ -13,82 +13,31 @@
     {
       "runId": "task-0-run-02",
       "kind": "task-completion",
-      "timestamp": "2026-12-01T16:00:58-08:00",
+      "timestamp": "2026-12-01T16:10:15-08:00",
       "status": "completed",
       "phases": {
-        "phase0-baseline-audit": {
-          "status": "completed",
-          "description": "Audited repo structure, CDK config, and locked guardrails"
-        },
-        "phase1-cdk-scaffolding": {
-          "status": "completed",
-          "description": "Standardized CDK stack definitions and configuration"
-        },
-        "phase2-oidc-github-actions": {
-          "status": "completed",
-          "description": "Implemented OIDC authentication and GitHub Actions workflow"
-        },
-        "phase3-pipeline-verification": {
-          "status": "completed",
-          "description": "Deployed and smoke tested the working app"
-        },
-        "phase4-deliverable-packaging": {
-          "status": "completed",
-          "description": "Packaged verification evidence in Deliverables.zip"
-        }
+        "phase0-baseline-audit": {"status": "completed", "description": "Audited repo structure, CDK config, and locked guardrails"},
+        "phase1-cdk-scaffolding": {"status": "completed", "description": "Standardized CDK stack definitions"},
+        "phase2-oidc-github-actions": {"status": "completed", "description": "Implemented OIDC and GitHub Actions"},
+        "phase3-pipeline-verification": {"status": "completed", "description": "Deployed and smoke tested"},
+        "phase4-deliverable-packaging": {"status": "completed", "description": "Packaged verification evidence"}
       },
       "lambdaSettings": {
-        "ouija-hello-fn": {
-          "memoryMb": 256,
-          "timeoutSec": 5,
-          "runtime": "nodejs24.x"
-        },
-        "ouija-ingest-fn": {
-          "memoryMb": 512,
-          "timeoutSec": 10,
-          "runtime": "nodejs24.x"
-        },
-        "ouija-diagnose-fn": {
-          "memoryMb": 256,
-          "timeoutSec": 10,
-          "runtime": "nodejs24.x"
-        },
-        "ouija-api-fn": {
-          "memoryMb": 256,
-          "timeoutSec": 10,
-          "runtime": "nodejs24.x"
-        },
-        "ouija-victim-fn": {
-          "memoryMb": 256,
-          "timeoutSec": 10,
-          "runtime": "nodejs24.x"
-        },
-        "ouija-simulate-fn": {
-          "memoryMb": 256,
-          "timeoutSec": 15,
-          "runtime": "nodejs24.x"
-        }
+        "ouija-hello-fn": {"memoryMb": 256, "timeoutSec": 5, "runtime": "nodejs24.x"},
+        "ouija-ingest-fn": {"memoryMb": 512, "timeoutSec": 10, "runtime": "nodejs24.x"},
+        "ouija-diagnose-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
+        "ouija-api-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
+        "ouija-victim-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
+        "ouija-simulate-fn": {"memoryMb": 256, "timeoutSec": 15, "runtime": "nodejs24.x"}
       },
       "metrics": {
-        "maxMemoryUsedMb": {
-          "hello-fn": 50,
-          "ingest-fn": 60,
-          "diagnose-fn": 55,
-          "api-fn": 45,
-          "victim-fn": 35,
-          "simulate-fn": 40
-        },
-        "durationMs": {
-          "hello-route": 1036
-        },
+        "maxMemoryUsedMb": {"hello-fn": 50, "ingest-fn": 60, "diagnose-fn": 55, "api-fn": 45, "victim-fn": 35, "simulate-fn": 40},
+        "durationMs": {"hello-route": 861},
         "estimatedDailySpendUsd": 0.00,
         "withinDailyCap": true,
         "passedLowestSettingCriteria": true,
-        "latencyWithinThreshold": 10360,
-        "diagnosisConfidence": {
-          "min": 0.88,
-          "max": 0.92
-        }
+        "latencyWithinThreshold": 8610,
+        "diagnosisConfidence": {"min": 0.88, "max": 0.92}
       },
       "incidentsFound": [
   {
