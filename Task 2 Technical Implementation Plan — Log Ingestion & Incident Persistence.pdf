@@ -1,0 +1,385 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 8 /Kids [6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R 20 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 3742 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (01 | Goal & scope) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Reliable Log Ingestion & Incident) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 671 Tm (Persistence) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 630 Tm (Goal) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 612 Tm (I will produce a verified log ingestion and incident persistence implementation for Ouija) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 598 Tm (Debugger's downstream diagnostic system by evaluating competing DynamoDB write strategies) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 584 Tm (against controlled synthetic workloads. The selected implementation must prevent silent) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 570 Tm (event loss, duplication and incorrect incident state while satisfying the inherited) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 556 Tm (performance, reliability and $5/day expenditure constraints.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 528 Tm (Authoritative input) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 510 Tm (Task 1's accepted verification record \(proposed final output 2.json\), including its) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 496 Tm (references to Task 0's engineering decisions and supporting evidence. Acceptance requires a) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 482 Tm (verified parent result; a pending or failed record does not authorize Task 2.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 454 Tm (Inherited contract) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 436 Tm (- Verified synthetic fault source and structured log contract.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 416 Tm (- Selected Lambda memory and timeout configurations; frozen upstream deployment and source) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 402 Tm (behavior.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 382 Tm (- 60-second incident grouping window; maximum 50 retained events per incident;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 368 Tm (2,000-character message limit.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 348 Tm (- Project-wide $5/day cumulative expenditure cap; zero unexpected test errors;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 334 Tm (non-diagnosis route latency strictly below 2,000 ms; sandbox-only workloads.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 306 Tm (Responsibility boundary) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 288 Tm (Task 2 modifies only ingestion and persistence, associated tests and necessary integration.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 274 Tm (It does not recreate the victim service, redefine its request contract or implement) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 260 Tm (diagnosis. The Task 1 subscription check is delivery-boundary evidence, not proof that Task) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 246 Tm (2 has completed. The inherited log schema remains intact.) Tj ET
+0.91 0.95 0.95 rg 49 191 514 44 re f
+0.03 0.42 0.44 rg 49 191 3 44 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 222 Tm (Task 0: frozen constraints -> Task 1: verified source -> Task 2: reliable incident) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 208 Tm (persistence -> Task 3: diagnosis.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (01 / 08) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+7 0 obj
+<< /Length 3813 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (02 | Judgment calls) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Interdependent engineering decisions) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (J1 - Incident grouping and event identity) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (Decision: Identify unique events and associate them with the correct incident without) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (modifying Task 1's log contract. Options: preserve service/time-window grouping and compare) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 613 Tm (CloudWatch event IDs with correlationId + seq \(only if uniqueness is guaranteed\). Weigh) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 599 Tm (deterministic grouping, duplicate detection and processing overhead.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 579 Tm (Experience: Delayed, reordered and repeated delivery can create incorrect state even when) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 565 Tm (processing succeeds. Recognizing the distinction between event and incident identity takes) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 551 Tm (experience with distributed systems. Depends on Task 1's contract and Phase 1 findings.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 523 Tm (J2 - DynamoDB write strategy) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 505 Tm (Decision: Select a persistence mechanism for concurrent incident updates. Options:) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 491 Tm (unconditional replacement as a control, conditional version-checked writes, and idempotent) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 477 Tm (atomic updates. Weigh simplicity, integrity, latency and database operation costs.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 457 Tm (Experience: Race conditions and lost updates can remain invisible in conventional) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 443 Tm (functional testing; interpreting concurrency and consistency behavior requires practical) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 429 Tm (distributed database experience. Depends on J1's grouping and identity decisions.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 401 Tm (J3 - Retry policy and contention management) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 383 Tm (Decision: Determine which failures may be retried safely. Options: immediate failure, short) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 369 Tm (bounded retries, and bounded retries with jittered backoff. Weigh recovery probability,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 355 Tm (latency, repeated delivery and resource consumption.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 335 Tm (Experience: A retry may repeat an operation that has already committed. Distinguishing) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 321 Tm (transient contention, permanent failures and uncertain write outcomes requires experience) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 307 Tm (with failure recovery. Depends on J2's write semantics.) Tj ET
+0.91 0.95 0.95 rg 49 252 514 44 re f
+0.03 0.42 0.44 rg 49 252 3 44 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 283 Tm (J1 defines correctness; J2 determines how state changes; J3 determines how those) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 269 Tm (changes recover safely.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (02 / 08) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 7 0 R >>
+endobj
+9 0 obj
+<< /Length 3663 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (03 | Judgment calls continued) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Evidence preservation & selection) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (J4 - Incident capacity and evidence preservation) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (Decision: Handle incidents receiving more than 50 unique events without silent loss or) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (violating the inherited storage limit. Options: retain a bounded sample with explicit) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 613 Tm (overflow accounting, or persist excess evidence separately. Weigh diagnostic usefulness,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 599 Tm (traceability, storage overhead and expenditure.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 579 Tm (Experience: A system can satisfy a resource limit while misleading downstream consumers) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 565 Tm (about the number or severity of failures. Designing bounded state that remains auditable) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 551 Tm (requires experience with operational data and retention trade-offs. Depends on J1 and J2.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 523 Tm (J5 - Candidate selection and sufficiency of evidence) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 505 Tm (Decision: Select the strongest qualifying combination of correctness, performance,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 491 Tm (reliability and cost. Options: compare normal, concurrent, duplicate, delayed,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 477 Tm (partial-failure and capacity-boundary behavior. Reject candidates failing mandatory) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 463 Tm (criteria before applying the inherited selection rule.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 443 Tm (Experience: A fast implementation may lose events; a robust theoretical design may impose) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 429 Tm (unacceptable overhead. Expert judgment distinguishes reproducible improvements from) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 415 Tm (experimental noise, misleading success indicators and inadequate sample sizes. Depends on) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 401 Tm (J1-J4 and Phase 3 comparative results.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 373 Tm (Dependency model) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 355 Tm (J1 -> J2 -> J3: event identity determines write semantics, which determine safe recovery.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 341 Tm (J4 depends on J1 and J2, and influences the test contract for J3. J5 depends on the) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 327 Tm (complete candidate design and measured results, not a predetermined preference.) Tj ET
+0.91 0.95 0.95 rg 49 272 514 44 re f
+0.03 0.42 0.44 rg 49 272 3 44 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 303 Tm (The goal is simple. Complexity arises from the dependencies between engineering) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 289 Tm (decisions and simultaneous correctness, latency and cost constraints.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (03 / 08) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 9 0 R >>
+endobj
+11 0 obj
+<< /Length 3720 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (04 | Phase 1) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Baseline & silent-failure investigation) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (Consumes) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (Accepted Task 1 verification record, inherited guardrails, source fixtures, exact reference) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (revision, and existing ingestion implementation. Record the workload, measurement) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 613 Tm (definitions, accounting period and decision rule before testing.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 585 Tm (Action) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 567 Tm (Execute controlled synthetic workloads to establish current behavior. Reconcile generated) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 553 Tm (events against decoded, grouped and persisted events. Use fixed source identities as ground) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 539 Tm (truth, preserving the source contract. Record failures rather than treating missing) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 525 Tm (measurements as success.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 497 Tm (Baseline scenarios) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 479 Tm (- Normal five-event burst; maximum permitted 50-event burst.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 459 Tm (- Repeated requests within the same incident window.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 439 Tm (- Events crossing a 60-second window boundary.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 419 Tm (- Duplicate delivery and out-of-order timestamps, using controlled replay fixtures where) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 405 Tm (necessary.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 377 Tm (Measurements) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 359 Tm (Event completeness; unexpected duplicates; grouping correctness; firstSeen/lastSeen;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 345 Tm (latency; memory and duration; unexpected errors; retry counts; cumulative expenditure. Keep) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 331 Tm (HTTP latency, ingestion processing latency and CloudWatch delivery delay distinct.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 303 Tm (Output B2) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 285 Tm (Baseline investigation report: exact source and reference revisions, expected event) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 271 Tm (identities, raw observations, failure modes, hypotheses, and locked test/measurement) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 257 Tm (protocol.) Tj ET
+0.91 0.95 0.95 rg 49 174 514 72 re f
+0.03 0.42 0.44 rg 49 174 3 72 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 233 Tm (Handoff to Phase 2: B2 identifies the failure modes to solve. A finding of lost) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 219 Tm (concurrent updates motivates candidate write designs; duplicate delivery motivates) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 205 Tm (idempotency tests. If the baseline is unmeasurable, repair the test setup before) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 191 Tm (proceeding.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (04 / 08) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
+endobj
+13 0 obj
+<< /Length 3729 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (05 | Phase 2) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Candidate implementation & correctness) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 671 Tm (testing) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 630 Tm (Consumes) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 612 Tm (Phase 1 baseline findings, failure evidence, engineering hypotheses and locked test) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 598 Tm (protocol. Inherited configuration, source contract and incident grouping remain fixed.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 570 Tm (Action) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 552 Tm (Implement independently identifiable candidates in the ingestion and persistence layer.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 538 Tm (Every candidate must reference the baseline finding it addresses.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 510 Tm (Candidate strategies) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 492 Tm (A - Unconditional replacement writes: experimental control, not presumed eligible. Record) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 478 Tm (known failure evidence rather than deploying a failed control as an accepted) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 464 Tm (implementation.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 444 Tm (B - Conditional version-checked writes with bounded retries: test guarded updates,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 430 Tm (conflicts and recovery.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 410 Tm (C - Idempotent atomic updates with bounded retry handling: test safe replay and state) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 396 Tm (integrity.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 368 Tm (Correctness testing) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 350 Tm (Use the same automated tests for concurrent writes, duplicates, delayed events, retry) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 336 Tm (safety and incident-capacity enforcement. Test production parser and persistence behavior,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 322 Tm (not independent copies. Use mock or sandbox-only injected failures for deterministic tests.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 308 Tm (Preserve candidate revisions, controlled variables and expected outcomes.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 280 Tm (Output C2) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 262 Tm (Versioned candidate implementations; functional test results; retry and overflow policies;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 248 Tm (controlled experimental execution plan. Candidates failing mandatory local tests cannot) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 234 Tm (proceed as eligible live candidates; preserve their failure evidence.) Tj ET
+0.91 0.95 0.95 rg 49 165 514 58 re f
+0.03 0.42 0.44 rg 49 165 3 58 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 210 Tm (Handoff to Phase 3: C2 determines exactly which revisions, workloads, failure cases) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 196 Tm (and measurements will be compared. Phase 3 must also consume B2 as the baseline) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 182 Tm (reference.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (05 / 08) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
+endobj
+15 0 obj
+<< /Length 3644 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (06 | Phase 3) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Controlled stress testing & comparison) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (Consumes) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (B2 reference evidence and C2 versioned candidates, test results and common execution) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (protocol. Before each run, verify sandbox authorization and remaining cumulative) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 613 Tm (expenditure allowance.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 585 Tm (Seven progressively demanding scenarios) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 567 Tm (1. Normal ingestion - complete and correct persistence.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 547 Tm (2. Concurrent ingestion - overlapping writes do not overwrite events.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 527 Tm (3. Duplicate delivery - replay does not create duplicate records.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 507 Tm (4. Out-of-order delivery - firstSeen/lastSeen remain correct; grouping is deterministic.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 487 Tm (5. Partial failure and replay - already committed events are not duplicated.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 467 Tm (6. Capacity overflow - at most 50 retained events per incident; all excess unique events) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 453 Tm (explicitly accounted for.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 433 Tm (7. Combined failure scenario - concurrency, duplicates, delayed events, temporary) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 419 Tm (persistence failure and capacity pressure together.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 391 Tm (Comparative evidence) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 373 Tm (Use equivalent controlled workloads and repeated trials as budget permits. Record source) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 359 Tm (and persisted identities, grouping, overflow, duplicate counts, latency, retry frequency,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 345 Tm (memory, duration and cumulative expenditure. Freeze acceptance statistics before trials;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 331 Tm (distinguish route latency from ingestion and delivery latency. Unexpected terminal failures) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 317 Tm (or unexplained data loss invalidate eligibility.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 289 Tm (Output R2) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 271 Tm (Comparative dataset with per-run evidence, candidate eligibility, measured trade-offs,) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 257 Tm (data-quality flags and remaining failure modes.) Tj ET
+0.91 0.95 0.95 rg 49 202 514 44 re f
+0.03 0.42 0.44 rg 49 202 3 44 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 233 Tm (Handoff to Phase 4: R2 establishes what actually happened. Selection uses the) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 219 Tm (measured results and predefined criteria, not the candidate's expected advantages.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (06 / 08) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 15 0 R >>
+endobj
+17 0 obj
+<< /Length 3745 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (07 | Phase 4) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (Winner selection & final verification) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (Consumes) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (Phase 3 comparative results, baseline and candidate manifests, inherited guardrails and) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (predefined selection criteria.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 599 Tm (Action) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 581 Tm (Reject candidates failing mandatory correctness, latency, reliability or expenditure) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 567 Tm (requirements. Rank eligible candidates using the declared engineering evaluation criteria.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 553 Tm (Re-execute the combined failure scenario against the selected exact revision and confirm) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 539 Tm (its behavior. Preserve the reasons for rejecting alternatives.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 519 Tm (If no candidate qualifies, record a no-winner outcome and return to Phase 2. If evidence or) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 505 Tm (the baseline is invalid, repeat the relevant measurement phase. Do not modify Tasks 0 or 1) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 491 Tm (to force a pass; unresolved incompatibility blocks acceptance.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 463 Tm (Output D2) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 445 Tm (Verified ingestion implementation, final persistence strategy, decision rationale and) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 431 Tm (consolidated experimental evidence. Only a verified winner can be handed to Task 3.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 403 Tm (Final output: proposed final output 3.json) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 385 Tm (- References to accepted Task 0 and Task 1 outputs; baseline findings and measurements;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 371 Tm (candidate revisions and configuration references.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 351 Tm (- Controlled workloads, expected event identities, comparative results, guardrail decisions) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 337 Tm (and verification evidence.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 317 Tm (- Selected write strategy, retry policy, event identity, grouping and overflow policies;) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 303 Tm (final incident data contract and selected source revision.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 283 Tm (- Updated cumulative expenditure ledger; decision rationale, acceptance status and evidence) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 269 Tm (links.) Tj ET
+0.91 0.95 0.95 rg 49 200 514 58 re f
+0.03 0.42 0.44 rg 49 200 3 58 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 245 Tm (D2 becomes Task 3's authoritative input: a verified incident data source for) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 231 Tm (downstream diagnosis. Prior deliverables stay unchanged; unknown values must not be) Tj ET
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 217 Tm (represented as zero or pass.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (07 / 08) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
+endobj
+19 0 obj
+<< /Length 4519 >>
+stream
+0.03 0.42 0.44 rg 0 780 612 12 re f
+BT /F2 9 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 754 Tm (OUIJA DEBUGGER   /   TASK 2   /   TECHNICAL SPECIFICATION) Tj ET
+BT /F2 10 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 730 Tm (08 | Hard test & formal model) Tj ET
+BT /F2 23 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 700 Tm (A single scenario with compound complexity) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 659 Tm (Illustrative controlled workload) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 641 Tm (Three valid 25-event requests yield 75 unique events in one service/time bucket. Deliver 15) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 627 Tm (events again, creating 90 initial delivery attempts; reorder timestamps and simulate a) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 613 Tm (temporary persistence failure using a controlled fixture. Retry attempts are additional and) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 599 Tm (depend on the candidate. No live execution or measured result is asserted.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 571 Tm (Expected outcome) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 553 Tm (- 75 unique source events accounted for; zero unexplained missing or duplicate events.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 533 Tm (- Maximum 50 retained event records and 25 unique events explicitly accounted for as) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 519 Tm (overflow, assuming a full retained sample.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 499 Tm (- Correct incident identity and firstSeen/lastSeen across the full accounted source set.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 479 Tm (- Safe recovery after partial commit; inherited applicable latency, zero unexpected errors) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 465 Tm (and cumulative daily budget satisfied.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 437 Tm (Formal correctness and selection) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 419 Tm (For one incident, S = unique source identities; P\(x\) = retained identities; O\(x\) =) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 405 Tm (explicitly accounted overflow identities; D\(x\) = unexpected duplicate records.) Tj ET
+0.91 0.95 0.95 rg 49 364 514 30 re f
+0.03 0.42 0.44 rg 49 364 3 30 re f
+BT /F2 10 Tf 0.10 0.18 0.23 rg 1 0 0 1 61 381 Tm (P\(x\) union O\(x\) = S; P\(x\) intersection O\(x\) = empty; D\(x\) = 0; |P\(x\)| <= 50.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 354 Tm (Identity-level accounting is required for reconciliation; a bare overflow count cannot) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 340 Tm (prove absence of duplicate or lost events. For source sets within capacity, every unique) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 326 Tm (event must be retained. Among eligible candidates F, select x* = arg max over x in F of) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 312 Tm (Q\(x\), where Q is the predefined weighted evaluation. An empty feasible set produces no) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 298 Tm (winner.) Tj ET
+BT /F2 13 Tf 0.03 0.42 0.44 rg 1 0 0 1 49 270 Tm (Scope and conflict resolution) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 252 Tm (No duplicate victim ownership, no reverse dependency on completed Task 2, no changes to) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 238 Tm (frozen source schema or configuration, no silent overflow, no overwritten parent) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 224 Tm (deliverables, no diagnosis implementation, no predetermined winner. B2/C2/R2/D2 are) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 210 Tm (proposed phase IDs. The hard test, policies and candidate strategies require implementation) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 196 Tm (and verification. This is a proposed specification, not evidence of successful deployment.) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 176 Tm (Sources: repository Technical Implementation & Tuning Specification \(pp. 2-4\), latest Task) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 162 Tm (1 implementation plan \(2 Dec 2026\), Kiro log-ingest requirements and inspected code at) Tj ET
+BT /F1 10.5 Tf 0.10 0.18 0.23 rg 1 0 0 1 49 148 Tm (ce8d18e.) Tj ET
+0.75 0.82 0.84 rg 49 42 514 0.6 re f
+BT /F1 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 49 27 Tm (PROPOSED SPECIFICATION  /  03 DEC 2026  /  REVISION 1.0) Tj ET
+BT /F2 8 Tf 0.30 0.42 0.46 rg 1 0 0 1 525 27 Tm (08 / 08) Tj ET
+endstream
+endobj
+20 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 19 0 R >>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000163 00000 n 
+0000000233 00000 n 
+0000000308 00000 n 
+0000004101 00000 n 
+0000004237 00000 n 
+0000008101 00000 n 
+0000008237 00000 n 
+0000011951 00000 n 
+0000012088 00000 n 
+0000015860 00000 n 
+0000015998 00000 n 
+0000019779 00000 n 
+0000019917 00000 n 
+0000023613 00000 n 
+0000023751 00000 n 
+0000027548 00000 n 
+0000027686 00000 n 
+0000032257 00000 n 
+trailer
+<< /Size 21 /Root 1 0 R >>
+startxref
+32395
+%%EOF
