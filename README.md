@@ -123,3 +123,17 @@ The dev server starts at `http://localhost:5173` (or the next available port).
 - Backend API deployed and accessible
 
 ---
+
+## Founder
+
+**Mohammed Roqa**  
+Founder & Creator of Ouija Debugger
+
+Building creative technology experiences at the intersection of AI, software engineering, and innovation.
+
+- LinkedIn: [mroqa](https://www.linkedin.com/in/mroqa/)
+- Website: [mroqa.site](https://mroqa.site/)
+
+---
+
+© 2026 Ouija Debugger. All rights reserved.
