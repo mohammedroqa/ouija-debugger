@@ -423,7 +423,46 @@ function IncidentDetail({ incident, onClose, onDiagnose, diagnosing }: {
   );
 }
 
-// ─── Simulate Panel ───────────────────────────────────────────────────────────
+// ─── Info Banner ────────────────────────────────────────────────────────────────
+  // A simple banner to display notifications or information with a close button.
+  interface InfoBannerProps {
+    title: string;
+    message: string;
+    onClose?: () => void;
+  }
+
+  function InfoBanner({ title, message, onClose }: InfoBannerProps) {
+    return (
+      <div
+        style={{
+          ...styles.infoBanner,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '1rem',
+        }}
+        onClick={onClose}
+      >
+        <div>
+          <strong>{title}:</strong> {message}
+        </div>
+        {onClose && (
+          <button
+            style={{
+              ...styles.btnSm,
+              background: 'transparent',
+              borderColor: '#7dffb2',
+              color: '#7dffb2',
+            }}
+            onClick={onClose}
+            aria-label="Close info banner"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+    );
+  }
 
 function SimulatePanel({ onClose, onSimulated }: {
   onClose: () => void;
@@ -982,6 +1021,16 @@ const styles: Record<string, React.CSSProperties> = {
     width: 1,
     height: 1,
     overflow: 'hidden',
+  } as React.CSSProperties,
+  infoBanner: {
+    background: 'rgba(31,26,20,0.85)',
+    border: '1px solid #c9a24b',
+    borderRadius: 4,
+    padding: '0.75rem 1rem',
+    margin: '1rem 0',
+    color: '#c9a24b',
+    fontFamily: "'JetBrains Mono', monospace",
+    fontSize: '0.9rem',
   } as React.CSSProperties,
 };
 
