@@ -1,8 +1,28 @@
 # Task 0 Testing Instructions
 
-This guide walks through the complete manual testing of Task 0 — Setup and Automated Delivery.
+## Introduction
+
+Task 0 is the foundation of the Ouija Debugger project — establishing the infrastructure, security configuration, and automated delivery pipeline that everything else builds upon.
+
+This guide walks through the complete manual testing process. Each step is designed to verify that a specific piece of the system is working correctly, building confidence as we progress from baseline verification through to end-to-end runtime testing.
+
+The ultimate goal is simple: prove that the system meets all guardrails (zero errors, latency under 2 seconds, daily spend under $5) and generate the deliverables that document this success for review and handoff to the next task.
 
 Let me walk you through this step by step, narrating the journey as we verify everything works end-to-end.
+
+---
+
+## What Success Looks Like
+
+When you complete this guide, you should have:
+
+- **Infrastructure deployed** in AWS with 6 Lambda functions, an API Gateway, DynamoDB table, and all supporting resources
+- **CI/CD pipeline configured** with OIDC authentication for secure GitHub Actions deployments
+- **End-to-end flow verified** — from simulate logs through ingestion, incident creation, AI diagnosis, and web UI display
+- **All guardrails met** — zero errors, latency under 2000ms, daily spend under $5.00, diagnosis confidence above 0.8
+- **Deliverables ready** — `final output 1.json` and `Deliverables.zip` ready for review and handoff to Task 1
+
+If you see all of these items, Task 0 is complete. If any criterion fails, the troubleshooting section has guidance for common issues.
 
 ---
 
@@ -702,4 +722,28 @@ cd ..
 
 ---
 
-**That's it!** You've now walked through the complete Task 0 testing process. All systems nominal, all guardrails passed, and deliverables ready for review.
+## Conclusion
+
+Task 0 is now complete. You've verified the entire system from infrastructure provisioning to end-to-end runtime functionality.
+
+### What This Means
+
+**For the Project:**
+- The foundational infrastructure is in place and working
+- Security is configured with OIDC (no long-lived credentials)
+- CI/CD pipeline is operational and ready for Task 1 work
+- All components communicate correctly (API → Lambda → DynamoDB → CloudWatch)
+
+**For the Next Phase:**
+- Task 1 will focus on log source and capture enhancements
+- The baseline established here provides a reference for comparing improvements
+- Any new features can be measured against these guardrails
+
+**For the Team:**
+- Proof that the system meets business constraints ($5/day, zero errors)
+- Documentation ready for stakeholder review
+- Confidence that the architecture is sound before moving to more complex features
+
+**The deliverables** (`final output 1.json` and `Deliverables.zip`) are your official record that Task 0 passed. They contain all the evidence, metrics, and configuration details needed for review.
+
+Ready to move on to Task 1? Great — you now have a solid foundation to build upon.
