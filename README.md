@@ -101,21 +101,25 @@ Building Ouija Debugger taught me:
 - Export diagnoses as JSON/PDF reports
 - Slack/Email notifications for new incidents
 
-## Deployed UI
+## Running the Séance UI Locally (Development)
 
-The web interface is deployed to GitHub Pages:
+```bash
+# From the project root
+cd web
+npm install
+npm run dev
+```
 
-**[https://mohammedroqa.github.io/ouija-debugger/](https://mohammedroqa.github.io/ouija-debugger/)**
+The dev server starts at `http://localhost:5173` (or the next available port).
 
-The React séance board shows:
-- Real-time incident list with status badges
-- Canvas-based séance board with letters A-Z, 0-9, YES/NO/GOODBYE
-- Planchette animation that spells out diagnoses
-- Trigger error and summon incidents controls
-- Diagnosis panel with plain-text output
+**Features:**
+- Hot module replacement (HMR) for instant feedback
+- Real-time polling of `/incidents` endpoint every 5 seconds
+- Canvas 2D séance board with animated planchette
+- Diagnosis visualization with text overlay
+
+**Prerequisites:**
+- Node.js 20+ installed
+- Backend API deployed and accessible
 
 ---
-Test
-# Testing
-# Ouija Debugger
-# Testing
