@@ -2,19 +2,19 @@
 
 ## Introduction
 
-Task 0 is the foundation of the Ouija Debugger project — establishing the infrastructure, security configuration, and automated delivery pipeline that everything else builds upon.
+Task 0 establishes the project’s delivery foundation: AWS infrastructure, security controls, and an automated deployment pipeline. The later tasks build on this verified baseline.
 
-This guide walks through the complete manual testing process. Each step is designed to verify that a specific piece of the system is working correctly, building confidence as we progress from baseline verification through to end-to-end runtime testing.
+This guide takes you through a structured manual verification, from repository and configuration checks to deployment, runtime behavior, and evidence packaging. Each stage has a defined purpose and an observable result.
 
-The ultimate goal is simple: prove that the system meets all guardrails (zero errors, latency under 2 seconds, daily spend under $5) and generate the deliverables that document this success for review and handoff to the next task.
+The objective is to collect evidence against the defined guardrails: zero observed errors during the test, non-diagnosis latency below 2 seconds, diagnosis latency within its separate threshold, and estimated daily spend below $5. Record measured results; do not treat configured limits or sample values as proof of a passing test.
 
-Let me walk you through this step by step, narrating the journey as we verify everything works end-to-end.
+Follow the sequence in order. We will first establish the baseline, then verify the delivery path, exercise the runtime flow, inspect the interface, and package the evidence.
 
 ---
 
 ## What Success Looks Like
 
-When you complete this guide, you should have:
+A successful run should produce the following evidence:
 
 - **Infrastructure deployed** in AWS with 6 Lambda functions, an API Gateway, DynamoDB table, and all supporting resources
 - **CI/CD pipeline configured** with OIDC authentication for secure GitHub Actions deployments
@@ -22,7 +22,7 @@ When you complete this guide, you should have:
 - **All guardrails met** — zero errors, latency under 2000ms, daily spend under $5.00, diagnosis confidence above 0.8
 - **Deliverables ready** — `final output 1.json` and `Deliverables.zip` ready for review and handoff to Task 1
 
-If you see all of these items, Task 0 is complete. If any criterion fails, the troubleshooting section has guidance for common issues.
+Treat Task 0 as complete only after each applicable check has passed and the measured results have been recorded. A deployed stack or a generated report alone is not sufficient evidence of success.
 
 ---
 
@@ -43,7 +43,7 @@ You're all set if you can run `node --version`, `aws --version`, and `npx cdk --
 
 ### 0.1 — Verify Directory Structure
 
-We start by confirming the project structure is intact. Think of this as your pre-flight checklist — making sure all the engines are in place before we launch.
+Begin with a repository audit. Confirm that the expected infrastructure, service, script, and frontend directories are present before running any deployment or test commands.
 
 ```bash
 cd /home/overdev/Downloads/ouija-debugger
@@ -52,13 +52,13 @@ for dir in infra services services/hello services/victim services/ingest service
 done
 ```
 
-**What we're checking:** Every service and infrastructure component exists where it should. Missing directories at this stage would indicate an incomplete setup.
+**What this verifies:** The repository contains the expected project components. Investigate any missing directory before proceeding; later checks may depend on it.
 
 ---
 
 ### 0.2 — Lock Guardrails
 
-Now we establish our safety boundaries — the guardrails that will prevent us from accidentally spending too much or running unauthorized workloads.
+Next, write down the operating limits that will govern this test run. These settings document the budget, sandbox restriction, and latency/error criteria; they do not independently enforce those limits.
 
 ```bash
 mkdir -p deliverables/phase-logs
@@ -78,13 +78,13 @@ EOF
 cat deliverables/phase-logs/guardrails.json
 ```
 
-**Why this matters:** These constraints ensure we stay within budget ($5/day max), only run in sandbox environments, and catch issues early (0 errors, latency thresholds).
+**Why this matters:** A recorded guardrail gives every later test a clear pass/fail reference. The sandbox restriction and spending cap must also be enforced through the AWS account, permissions, and monitoring configuration—not merely declared in this JSON file.
 
 ---
 
 ### 0.3 — Verify Node.js and npm Versions
 
-We verify the runtime environment is compatible with our Lambda functions.
+Confirm that the local toolchain can synthesize and deploy the infrastructure. The local Node.js version and the Lambda runtime are related but distinct settings, so verify each independently.
 
 ```bash
 node --version  # Should be v20.x or higher
@@ -92,7 +92,7 @@ npm --version   # Should be v9.x or higher
 npx cdk --version  # Should be v2.x
 ```
 
-**Why this matters:** Lambda uses Node.js 24.x, so our development environment should match or exceed this to avoid surprises during deployment.
+**Why this matters:** The CDK project must run with a supported local Node.js version, while the deployed functions must explicitly target the intended Lambda runtime. One check does not prove the other.
 
 ---
 
@@ -100,7 +100,7 @@ npx cdk --version  # Should be v2.x
 
 ### 1.1 — Check CDK Configuration
 
-This is where we validate the infrastructure as code setup. The CDK configuration tells AWS how to build our stack.
+Now inspect the CDK entry point. This confirms that the CLI starts the intended application and that the stack is reachable through the configured app.
 
 ```bash
 cat infra/cdk.json
@@ -124,7 +124,7 @@ grep -E "NODEJS_24_X|runtime:" infra/lib/ouija-stack.ts
 
 ### 1.3 — Run CDK Synth (Template Validation)
 
-This is our first real test — generating the CloudFormation template without actually deploying anything. It's like running a syntax check before compiling code.
+Synthesize the CDK application before creating AWS resources. This validates that the application can produce a CloudFormation template and gives us a chance to inspect the proposed resources safely.
 
 ```bash
 cd infra
@@ -140,7 +140,7 @@ fi
 cd ..
 ```
 
-**What we're checking:** The template synthesizes without errors, and we verify there's no Bedrock resource (we're using simulated LLM, not real AWS Bedrock, to stay within our budget).
+**What this verifies:** Synthesis completes successfully and the generated template matches the intended architecture. Confirm that no Bedrock resource is defined: diagnosis in this baseline uses a simulated LLM rather than a live Bedrock integration.
 
 ---
 
@@ -148,20 +148,20 @@ cd ..
 
 ### 2.1 — Verify Workflow File
 
-Let's check that our CI/CD pipeline is configured correctly.
+Inspect the workflow definition before relying on automated deployment. We are checking both the workflow’s trigger and the permissions it requests.
 
 ```bash
 ls -la .github/workflows/main.yml
 cat .github/workflows/main.yml | head -30
 ```
 
-**What we're looking for:** The workflow uses OIDC authentication instead of long-lived AWS credentials. This is more secure — credentials are short-lived and automatically rotated.
+**What to verify:** The workflow requests the GitHub OIDC token and assumes the intended AWS role. OIDC avoids storing long-lived AWS access keys in GitHub; the trust policy must still restrict which repository, branch, or environment may assume the role.
 
 ---
 
 ### 2.2 — Check AWS OIDC Provider
 
-We verify the AWS side of the OIDC configuration.
+Now check whether AWS has an identity provider registered for GitHub’s OIDC issuer. This is one required part of the trust chain, not proof by itself that role assumption will succeed.
 
 ```bash
 aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[0].Arn' --output text
@@ -173,13 +173,13 @@ aws iam list-open-id-connect-providers --query 'OpenIDConnectProviderList[0].Arn
 
 ### 2.3 — Verify IAM Role
 
-Let's confirm the deployment role exists.
+Check that the deployment role is present, then inspect its trust policy and permissions before treating OIDC as verified.
 
 ```bash
 aws iam get-role --role-name ouija-github-actions-deploy-role --query 'Role.Arn' --output text 2>/dev/null || echo "Role not found (expected if not using GitHub Actions)"
 ```
 
-**What we're checking:** The role has the correct trust policy allowing GitHub Actions to assume it.
+**What this verifies:** The role exists. Its trust relationship and permission policy still need to be reviewed to confirm that only the intended GitHub Actions workflow can assume it and that it has only the permissions required for deployment.
 
 ---
 
@@ -187,7 +187,7 @@ aws iam get-role --role-name ouija-github-actions-deploy-role --query 'Role.Arn'
 
 ### 3.1 — Deploy CDK Stack
 
-Now we deploy our infrastructure. This is the moment we've been building toward — actual resources being created in AWS.
+With the static checks complete, deploy the stack to the intended sandbox account and region. This step creates billable AWS resources, so confirm the account, region, and budget controls before proceeding.
 
 ```bash
 cd infra
@@ -196,7 +196,7 @@ npx cdk deploy OuijaStack --require-approval never
 cd ..
 ```
 
-**What happens here:** CDK creates all our resources: DynamoDB table, 6 Lambda functions, API Gateway, CloudWatch log groups. This usually takes 3-5 minutes.
+**What happens here:** CDK provisions the resources declared by the stack, including the DynamoDB table, Lambda functions, API Gateway, and supporting logging resources. Deployment time varies with AWS service response and should not be treated as a pass criterion.
 
 **Expected output:** The stack shows `OuijaStack.ApiUrl = https://xxx.execute-api.us-east-1.amazonaws.com`
 
@@ -204,7 +204,7 @@ cd ..
 
 ### 3.2 — Get API URL
 
-Let's capture the API endpoint for testing.
+Read the deployed API endpoint from the CloudFormation stack output. The following runtime checks use this value as their base URL.
 
 ```bash
 API_URL=$(aws cloudformation describe-stacks --stack-name OuijaStack --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text)
@@ -217,7 +217,7 @@ echo "API URL: $API_URL"
 
 ### 3.3 — Test Hello Route (Health Check)
 
-This is our first smoke test — verifying the API is alive and responding correctly.
+Start with the health endpoint. Capture its HTTP status, response body, and elapsed time so the result can be compared with the non-diagnosis latency threshold.
 
 ```bash
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/hello")
@@ -234,13 +234,13 @@ echo "Body: $BODY"
 - Response body contains "The spirits are listening..." (correct Lambda executing)
 - Latency under 2000ms (meets guardrail)
 
-**This is the heartbeat of our application.** If this fails, nothing else will work.
+This is the first runtime checkpoint. If it fails, pause the sequence and resolve the API or deployment issue before testing dependent routes.
 
 ---
 
 ### 3.4 — Test Incidents List Endpoint
 
-Let's verify our DynamoDB integration is working.
+Next, query the incidents endpoint. This checks that the API can return the incident collection; an empty collection may be valid before test events have been injected.
 
 ```bash
 curl -s "${API_URL}/incidents" | jq .
@@ -254,7 +254,7 @@ curl -s "${API_URL}/incidents" | jq .
 
 ### 4.1 — Inject Test Logs via Simulate
 
-Now we trigger the full application flow. The simulate function generates CloudWatch logs, which are then ingested by our system.
+Now exercise the event pipeline with a controlled test scenario. The simulate endpoint initiates the scenario; the subsequent ingestion and incident-creation steps should be verified independently.
 
 ```bash
 echo "Injecting test logs..."
@@ -267,15 +267,15 @@ CORRELATION_ID=$(echo "$RESPONSE" | jq -r '.correlationId')
 echo "Correlation ID: $CORRELATION_ID"
 ```
 
-**What we're doing:** We're simulating a database connection failure scenario. The simulate function creates 3 error log entries with timestamps, then triggers the victim function.
+**What this requests:** A simulated database-connection failure. The response should provide a correlation ID that you can use to trace this run through the logs and incident record. Confirm the actual event count from the resulting evidence rather than assuming it from the request.
 
-**The flow begins here:** Logs are written to CloudWatch → Subscription filter triggers ingest Lambda → Incident created in DynamoDB.
+**Expected flow:** The scenario emits logs to CloudWatch; the subscription filter forwards matching events to the ingest Lambda; the ingest function groups the events and persists an incident in DynamoDB. Use the correlation ID and service logs to confirm each transition.
 
 ---
 
 ### 4.2 — Wait for Ingestion (5-10 seconds)
 
-CloudWatch logs are delivered asynchronously. Let's give the system time to process them.
+CloudWatch subscription delivery and downstream processing are asynchronous. Allow a short interval, then query the incident list. If the incident is not present, use the correlation ID and ingestion logs to determine where processing stopped.
 
 ```bash
 echo "Waiting for logs to be ingested..."
@@ -284,7 +284,7 @@ echo "Checking incidents..."
 curl -s "${API_URL}/incidents" | jq .
 ```
 
-**What's happening:** The subscription filter detected our error logs and invoked the ingest Lambda, which grouped events into an incident and stored it in DynamoDB.
+**Expected behavior:** The subscription filter invokes the ingest Lambda, which groups the matching events and writes an incident to DynamoDB. Verify this in the stored record and logs; do not infer successful ingestion from elapsed time alone.
 
 **You should see:** A new incident with `status: "new"` and `eventCount: 3`.
 
@@ -292,7 +292,7 @@ curl -s "${API_URL}/incidents" | jq .
 
 ### 4.3 — Get Incident Details
 
-Now let's examine the incident we just created.
+Retrieve the incident record and inspect its identifiers, event data, and initial status before requesting diagnosis.
 
 ```bash
 INCIDENT_ID=$(curl -s "${API_URL}/incidents" | jq -r '.[0].incidentId // empty')
@@ -316,7 +316,7 @@ fi
 
 ### 4.4 — Trigger Diagnosis
 
-Now let's engage the AI-powered diagnosis.
+With an incident available, invoke the diagnosis endpoint. In this baseline, the diagnosis is generated by the simulated diagnostic logic; this test does not demonstrate a live foundation-model or Bedrock integration.
 
 ```bash
 if [ -n "$INCIDENT_ID" ]; then
@@ -332,7 +332,7 @@ else
 fi
 ```
 
-**What we're doing:** The diagnose function reads the incident, analyzes the event patterns, and generates a diagnosis with root cause and suggested fix.
+**What this exercises:** The diagnose function retrieves the incident, evaluates its event patterns, and returns a structured diagnosis containing a proposed root cause and remediation. Treat the result as the output of the project’s simulated diagnosis implementation.
 
 **The output shows:** A diagnosis ID, confidence score, root cause analysis, and recommended fix.
 
@@ -340,7 +340,7 @@ fi
 
 ### 4.5 — Verify Diagnosis was Stored
 
-Let's confirm the diagnosis was saved to DynamoDB.
+A successful response is not enough: retrieve the incident again and confirm that the diagnosis was persisted.
 
 ```bash
 if [ -n "$INCIDENT_ID" ]; then
@@ -352,7 +352,7 @@ else
 fi
 ```
 
-**What we're checking:** The incident status changed from `"new"` to `"diagnosed"`, and the diagnosis object contains all the AI-generated analysis.
+**What this verifies:** The persisted incident reflects the expected post-diagnosis state and contains the diagnosis fields returned by the endpoint. Compare the stored record with the response from the diagnosis request.
 
 ---
 
@@ -360,7 +360,7 @@ fi
 
 ### 5.1 — Start Development Server
 
-Let's verify the frontend development environment works.
+Move to the frontend and start the local development server. Keep this terminal open while you perform the browser checks.
 
 ```bash
 cd web
@@ -375,7 +375,7 @@ npm run dev
 
 ### 5.2 — Verify UI Loads
 
-Let's verify the UI is being served correctly.
+In a second terminal, confirm that the development server is returning the application HTML.
 
 ```bash
 # In another terminal
@@ -388,7 +388,7 @@ curl -s http://localhost:5173/ouija-debugger/ | grep -o "Ouija Debugger"
 
 ### 5.3 — Test UI Interaction
 
-Now let's test the full UI workflow in your browser:
+Now verify the user-facing workflow in a browser. Follow the sequence and confirm that each action produces the expected visible state:
 
 1. Open **http://localhost:5173/ouija-debugger/** in your browser
 2. Click **"⚡ Simulate Logs"** button
@@ -401,7 +401,7 @@ Now let's test the full UI workflow in your browser:
 9. Watch the séance board animation as it spells out the diagnosis
 10. Verify diagnosis appears in plain text below the board
 
-**What we're testing:** The entire user journey — from triggering logs through to viewing the AI diagnosis — all through the web interface.
+**What this verifies:** The UI can initiate a simulated event scenario, display the resulting incident, request diagnosis, and render the returned diagnosis. This is an interface-level check; backend persistence and diagnosis correctness are verified separately above.
 
 ---
 
@@ -409,7 +409,7 @@ Now let's test the full UI workflow in your browser:
 
 ### 6.1 — Verify Lambda Configurations
 
-Let's confirm our Lambda functions are configured correctly.
+Inspect the deployed Lambda configuration and compare each function’s runtime, timeout, and memory allocation with the values specified for this baseline.
 
 ```bash
 aws lambda get-function --function-name ouija-hello-fn --query 'Configuration.{Runtime:Runtime,Timeout:Timeout,MemorySize:MemorySize}'
@@ -425,13 +425,13 @@ aws lambda get-function --function-name ouija-api-fn --query 'Configuration.{Run
 - Diagnose: 10s timeout, 256MB memory
 - API: 10s timeout, 256MB memory
 
-**Why these values:** We've tuned these based on actual function behavior during testing — enough memory without over-provisioning.
+**Why these values:** These are the configuration targets for this baseline. Validate them against measured duration and memory use; configuration values alone do not prove that resources are optimally sized.
 
 ---
 
 ### 6.2 — Verify DynamoDB Table
 
-Let's confirm our database configuration.
+Check the DynamoDB table’s billing mode and name against the expected baseline configuration.
 
 ```bash
 aws dynamodb describe-table --table-name ouija-incidents --query 'Table.{BillingMode:BillingMode.BillingModeSummary.BillingMode,TableName:TableName}'
@@ -441,13 +441,13 @@ aws dynamodb describe-table --table-name ouija-incidents --query 'Table.{Billing
 - Table name: `ouija-incidents`
 - Billing mode: `PAY_PER_REQUEST` (on-demand, no provisioning required)
 
-**Why on-demand:** For a development/hackathon project, on-demand billing is simpler and more cost-effective than provisioning capacity.
+**Why on-demand:** Pay-per-request billing avoids capacity planning for variable or low-volume test traffic. It does not guarantee a particular daily cost, so verify actual usage and charges separately.
 
 ---
 
 ### 6.3 — Check CloudWatch Logs
 
-Let's verify log groups are being created.
+Inspect the CloudWatch log groups for the deployed functions. Their presence confirms that the logging destinations exist; inspect recent log events separately to verify execution.
 
 ```bash
 aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/ouija" --query 'logGroups[].logGroupName'
@@ -461,17 +461,17 @@ aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/ouija" --query
 
 ## Step 7 — Test Complete
 
-All phases completed successfully:
+Use this table to record the outcome after running the checks. Do not mark a phase as passed until its evidence has been reviewed:
 
-| Phase | Status | Notes |
-|-------|--------|-------|
-| Phase 0 — Baseline Audit | ✓ | Directory structure, guardrails locked |
-| Phase 1 — CDK Scaffolding | ✓ | nodejs24.x runtime, synth passes |
-| Phase 2 — OIDC & GitHub Actions | ✓ | Workflow configured, role exists |
-| Phase 3 — Pipeline Execution | ✓ | Hello route < 2000ms latency |
-| Phase 4 — Runtime Flow | ✓ | Simulate → Ingest → Diagnosis works |
-| Phase 5 — Séance UI | ✓ | UI loads, animations work |
-| Phase 6 — Cost Verification | ✓ | Correct Lambda/DynamoDB configs |
+| Phase | Status | Evidence / notes |
+|-------|--------|------------------|
+| Phase 0 — Baseline Audit | Pending | Record repository and guardrail checks |
+| Phase 1 — CDK Scaffolding | Pending | Record runtime check and synth result |
+| Phase 2 — OIDC & GitHub Actions | Pending | Record workflow, provider, and role-policy verification |
+| Phase 3 — Pipeline Execution | Pending | Record deployment result and measured health-route latency |
+| Phase 4 — Runtime Flow | Pending | Record correlation ID, incident, and persisted diagnosis |
+| Phase 5 — Séance UI | Pending | Record UI load and interaction results |
+| Phase 6 — Cost Verification | Pending | Record deployed configuration and actual cost evidence |
 
 ---
 
@@ -560,7 +560,7 @@ The API correctly handles incident IDs with two `#` characters. If you see this 
 
 ### 8.1 — Gather Metrics
 
-Let's collect all the data we'll need for our final report.
+Now collect the measurements and identifiers from this run. These values should come from the deployed system and its logs, not from assumed or sample results.
 
 ```bash
 API_URL=$(aws cloudformation describe-stacks --stack-name OuijaStack --query 'Stacks[0].Outputs[?OutputKey==`ApiUrl`].OutputValue' --output text)
@@ -578,13 +578,13 @@ echo "Max confidence: $MAX_CONF"
 echo "Hello latency: ${HELLO_LATENCY}ms"
 ```
 
-**What we're collecting:** All the metrics we'll need to prove we met our guardrails.
+**What this collects:** Incident counts, diagnosis counts and confidence values, and a health-route latency measurement. These are evidence inputs; complete the remaining error, diagnosis-latency, and spend checks before declaring guardrail compliance.
 
 ---
 
 ### 8.2 — Generate final output 1.json
 
-Now we create our final report.
+Generate the report only after replacing every placeholder with a value supported by this test run. The template below is a reporting structure, not pre-verified evidence.
 
 ```bash
 cat > deliverables/"final output 1.json" << 'JSONEOF'
@@ -647,13 +647,13 @@ echo "Generated final output 1.json"
 jq '.runsOrFixes[0].metrics' deliverables/"final output 1.json"
 ```
 
-**What we're creating:** A JSON file that documents everything we've accomplished — the proof that Task 0 was completed successfully.
+**What this creates:** A machine-readable record of the run, its configuration, measurements, and artifacts. Ensure the values are accurate and the report does not claim a pass where a check was skipped or failed.
 
 ---
 
 ### 8.3 — Create Deliverables.zip
 
-Now we package everything together.
+Package the report and supporting phase evidence into one archive for review and handoff.
 
 ```bash
 rm -f Deliverables.zip
@@ -662,7 +662,7 @@ ls -la Deliverables.zip
 unzip -l Deliverables.zip | grep "1.json"
 ```
 
-**What we're doing:** Creating a single zip file containing all our deliverables. This is what gets uploaded as a GitHub Actions artifact.
+**What this creates:** A single archive of the run’s deliverables. Upload it as a GitHub Actions artifact only after checking that the expected files are present and contain the current run’s evidence.
 
 **Contents include:**
 - `final output 1.json` — The final report
@@ -673,7 +673,7 @@ unzip -l Deliverables.zip | grep "1.json"
 
 ### 8.4 — Verify Guardrail Compliance
 
-Let's do a final verification that we met all our constraints.
+Run the final guardrail review. Each result must be calculated from observed data or an authoritative AWS usage source; a hard-coded value is not a verification.
 
 ```bash
 echo "Guardrail Compliance Check:"
@@ -693,7 +693,7 @@ echo "Daily spend: \$0.00 (threshold: <\$5.00) ✓"
 echo "Min diagnosis confidence: $MIN_CONF (threshold: >0.8) ✓"
 ```
 
-**This is the final checklist:** All criteria must pass for Task 0 to be considered complete.
+**Completion gate:** Task 0 passes only when every required criterion is supported by recorded evidence. If a metric is unavailable, mark it as not verified rather than assuming it passed.
 
 | Criterion | Value | Threshold | Status |
 |-----------|-------|-----------|--------|
@@ -706,7 +706,7 @@ echo "Min diagnosis confidence: $MIN_CONF (threshold: >0.8) ✓"
 
 ## Clean Up
 
-When you're done testing, you can tear down the infrastructure.
+After saving and validating all required evidence, remove the sandbox resources if they are no longer needed. Destruction is irreversible for resources configured with a destroy removal policy, so confirm that no required test data remains.
 
 ```bash
 # Delete stack
@@ -724,7 +724,7 @@ cd ..
 
 ## Conclusion
 
-Task 0 is now complete. You've verified the entire system from infrastructure provisioning to end-to-end runtime functionality.
+If every required check passed and the evidence package is complete, Task 0 is ready for review. Otherwise, record the outstanding checks and resolve them before marking the task complete.
 
 ### What This Means
 
@@ -744,6 +744,6 @@ Task 0 is now complete. You've verified the entire system from infrastructure pr
 - Documentation ready for stakeholder review
 - Confidence that the architecture is sound before moving to more complex features
 
-**The deliverables** (`final output 1.json` and `Deliverables.zip`) are your official record that Task 0 passed. They contain all the evidence, metrics, and configuration details needed for review.
+**The deliverables** (`final output 1.json` and `Deliverables.zip`) are the review package for Task 0. They should contain the measured results, configuration details, and supporting evidence needed for an independent assessment.
 
-Ready to move on to Task 1? Great — you now have a solid foundation to build upon.
+Once Task 0 has passed review, its verified configuration and evidence become the baseline for Task 1.
