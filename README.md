@@ -188,14 +188,23 @@ EOF
 zip -r Deliverables.zip deliverables/
 ```
 
-**Reflection:**
-The deliverables structure was refined through multiple iterations to organize the input configuration files in a dedicated `input/` folder while keeping the output evidence (`final output 1.json`) at the root of deliverables. Key learnings:
+**Task 0 Reflection: Setup and Automated Delivery**
 
-1. **Folder organization matters** — Separate input configuration from output evidence
-2. **File naming conventions** — Numbered input files (`input 1.json`, `input 2.json`, `input 3.json`) clearly indicate their purpose and order
-3. **Zipping deliverables** — The zip contains only the essential files, no node_modules or temporary files
-4. **Version control** — The README.md now includes the exact command to regenerate deliverables, ensuring reproducibility
-5. **AWS region consideration** — CDK deploy requires region configuration upfront; changing regions after initial deployment causes permission errors due to environment-specific IAM roles
+Task 0 established the foundational infrastructure and CI/CD pipeline for Ouija Debugger. Key accomplishments and learnings:
+
+1. **AWS IAM Permissions Management** — The MacOS user lacked CloudFormation permissions, requiring creation of a custom policy for full CDK access. Key insight: CDK's deploy role (`cdk-hnb659fds-deploy-role-<account>-<region>`) is region-specific; changing regions after initial setup causes permission errors.
+
+2. **TypeScript Configuration Issues** — `ts-node` failed with `Cannot read properties of undefined (reading 'fileExists')` due to Node.js 26 compatibility. Solved by running `npm install` at root to ensure consistent dependency versions across workspaces.
+
+3. **CDK Environment Configuration** — The region (`af-south-1`) must be set before initial deployment since CDK synthesizes environment-specific IAM roles. The `AWS_DEFAULT_REGION` env var in GitHub Actions workflow must match the region used for deployment.
+
+4. **GitHub Actions OIDC Integration** — Properly configured `id-token: write` permission and `aws-actions/configure-aws-credentials@v4` action for secure AWS authentication without static credentials.
+
+5. **Project Structure Validation** — Verified the monorepo structure with npm workspaces, ensuring all services share the correct TypeScript and CDK versions. CDK synth succeeds only when dependencies are properly installed.
+
+6. **Smoke Testing Pipeline** — The CI/CD pipeline verifies deployment success by calling `/hello` endpoint and checking for expected response body. This confirms the full stack (API Gateway → Lambda) works end-to-end.
+
+7. **Lambda Runtime Selection** — Used `nodejs24.x` (Node.js 20+) as required by the project guidelines. Old versions (`nodejs20.x`) are deprecated and rejected.
 
 The final structure supports both human review and automated processing while maintaining traceability back to the source configuration files.
 
