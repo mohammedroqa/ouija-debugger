@@ -188,6 +188,17 @@ EOF
 zip -r Deliverables.zip deliverables/
 ```
 
+**Reflection:**
+The deliverables structure was refined through multiple iterations to organize the input configuration files in a dedicated `input/` folder while keeping the output evidence (`final output 1.json`) at the root of deliverables. Key learnings:
+
+1. **Folder organization matters** — Separate input configuration from output evidence
+2. **File naming conventions** — Numbered input files (`input 1.json`, `input 2.json`, `input 3.json`) clearly indicate their purpose and order
+3. **Zipping deliverables** — The zip contains only the essential files, no node_modules or temporary files
+4. **Version control** — The README.md now includes the exact command to regenerate deliverables, ensuring reproducibility
+5. **AWS region consideration** — CDK deploy requires region configuration upfront; changing regions after initial deployment causes permission errors due to environment-specific IAM roles
+
+The final structure supports both human review and automated processing while maintaining traceability back to the source configuration files.
+
 ---
 
 ## Founder
