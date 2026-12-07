@@ -129,15 +129,16 @@ Task 0 deliverables (GitHub Actions, AWS CLI & CDK, Baseline Repo) are packaged 
 ```
 deliverables/
 ├── final output 1.json    # Task 0 verification evidence
-├── input 1.json           # Guardrails configuration
-├── input 2.json           # CDK cdk.json
-└── input 3.json           # GitHub Actions workflow
+└── input/
+    ├── input 1.json       # Guardrails configuration
+    ├── input 2.json       # CDK cdk.json
+    └── input 3.json       # GitHub Actions workflow
 ```
 
 **Generate deliverables:**
 ```bash
-mkdir -p deliverables
-cat > "deliverables/input 1.json" << 'EOF'
+mkdir -p deliverables/input
+cat > "deliverables/input/input 1.json" << 'EOF'
 {
   "project": "ouija-debugger",
   "dailyCapUsd": 5.0,
@@ -149,8 +150,8 @@ cat > "deliverables/input 1.json" << 'EOF'
   }
 }
 EOF
-cp infra/cdk.json "deliverables/input 2.json"
-cp .github/workflows/main.yml "deliverables/input 3.json"
+cp infra/cdk.json "deliverables/input/input 2.json"
+cp .github/workflows/main.yml "deliverables/input/input 3.json"
 cat > "deliverables/final output 1.json" << 'EOF'
 {
   "project": "ouija-debugger",
