@@ -1,0 +1,12 @@
+{
+  "app": "npx ts-node -P tsconfig.json --prefer-ts-exts bin/app.ts",
+  "output": "cdk.out",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "cdk*.json", "src/**", "dist/**"]
+  },
+  "context": {
+    "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
+    "@aws-cdk/core:checkSecretUsage": true
+  }
+}

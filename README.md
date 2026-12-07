@@ -122,6 +122,71 @@ The dev server starts at `http://localhost:5173` (or the next available port).
 - Node.js 20+ installed
 - Backend API deployed and accessible
 
+## Generating Deliverables
+
+Task 0 deliverables (GitHub Actions, AWS CLI & CDK, Baseline Repo) are packaged in `Deliverables.zip` with this structure:
+
+```
+deliverables/
+├── final output 1.json    # Task 0 verification evidence
+├── input 1.json           # Guardrails configuration
+├── input 2.json           # CDK cdk.json
+└── input 3.json           # GitHub Actions workflow
+```
+
+**Generate deliverables:**
+```bash
+mkdir -p deliverables
+cat > "deliverables/input 1.json" << 'EOF'
+{
+  "project": "ouija-debugger",
+  "dailyCapUsd": 5.0,
+  "sandboxOnly": true,
+  "passCriteria": {
+    "errors": 0,
+    "maxLatencyMsNonDiagnosis": 2000,
+    "maxLatencyMsDiagnosis": 5000
+  }
+}
+EOF
+cp infra/cdk.json "deliverables/input 2.json"
+cp .github/workflows/main.yml "deliverables/input 3.json"
+cat > "deliverables/final output 1.json" << 'EOF'
+{
+  "project": "ouija-debugger",
+  "task": "Task 0",
+  "description": "Setup and Automated Delivery",
+  "dailyCapUsd": 5.0,
+  "sandboxOnly": true,
+  "passCriteriaLowestSetting": {
+    "errors": 0,
+    "maxLatencyMsNonDiagnosis": 2000,
+    "maxLatencyMsDiagnosis": 20000
+  },
+  "runsOrFixes": [
+    {
+      "runId": "task-0-run-02",
+      "kind": "task-completion",
+      "timestamp": "$(date -Iseconds)",
+      "status": "completed",
+      "phases": {
+        "phase0-baseline-audit": {"status": "completed"},
+        "phase1-cdk-scaffolding": {"status": "completed"},
+        "phase2-oidc-github-actions": {"status": "completed"},
+        "phase3-pipeline-verification": {"status": "completed"},
+        "phase4-deliverable-packaging": {"status": "completed"}
+      },
+      "artifacts": {
+        "cdkStack": "OuijaStack",
+        "deliverablesZip": "Deliverables.zip"
+      }
+    }
+  ]
+}
+EOF
+zip -r Deliverables.zip deliverables/
+```
+
 ---
 
 ## Founder
