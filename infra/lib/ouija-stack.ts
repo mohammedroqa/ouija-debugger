@@ -1,7 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -20,7 +19,9 @@ export class OuijaStack extends cdk.Stack {
       sortKey: { name: 'sk', type: ddb.AttributeType.STRING },
       billingMode: ddb.BillingMode.PAY_PER_REQUEST,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
-      pointInTimeRecovery: false,
+      pointInTimeRecoverySpecification: {
+        pointInTimeRecoveryEnabled: false,
+      },
     });
 
     // ==================== HELLO FUNCTION ====================
@@ -52,11 +53,11 @@ export class OuijaStack extends cdk.Stack {
     });
 
     // ==================== INGEST FUNCTION ====================
-    const ingest = new NodejsFunction(this, 'IngestFn', {
+    const ingest = new lambda.Function(this, 'IngestFn', {
       functionName: 'ouija-ingest-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
-      entry: path.join(__dirname, '../../services/ingest/index.ts'),
-      handler: 'handler',
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '../../services/ingest/dist')),
       memorySize: 512,
       timeout: cdk.Duration.seconds(10),
       logGroup: new logs.LogGroup(this, 'IngestLogs', {
@@ -71,11 +72,11 @@ export class OuijaStack extends cdk.Stack {
 
     // ==================== DIAGNOSE FUNCTION ====================
     // Uses simulated LLM feedback instead of Bedrock
-    const diagnose = new NodejsFunction(this, 'DiagnoseFn', {
+    const diagnose = new lambda.Function(this, 'DiagnoseFn', {
       functionName: 'ouija-diagnose-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
-      entry: path.join(__dirname, '../../services/diagnose/index.ts'),
-      handler: 'handler',
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '../../services/diagnose/dist')),
       memorySize: 256,
       timeout: cdk.Duration.seconds(10),
       logGroup: new logs.LogGroup(this, 'DiagnoseLogs', {
@@ -89,11 +90,11 @@ export class OuijaStack extends cdk.Stack {
     incidentsTable.grantReadWriteData(diagnose);
 
     // ==================== API FUNCTION ====================
-    const api = new NodejsFunction(this, 'ApiFn', {
+    const api = new lambda.Function(this, 'ApiFn', {
       functionName: 'ouija-api-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
-      entry: path.join(__dirname, '../../services/api/index.ts'),
-      handler: 'handler',
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '../../services/api/dist')),
       memorySize: 256,
       timeout: cdk.Duration.seconds(10),
       logGroup: new logs.LogGroup(this, 'ApiLogs', {
@@ -152,11 +153,11 @@ export class OuijaStack extends cdk.Stack {
     });
 
     // ==================== SIMULATE FUNCTION ====================
-    const simulate = new NodejsFunction(this, 'SimulateFn', {
+    const simulate = new lambda.Function(this, 'SimulateFn', {
       functionName: 'ouija-simulate-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
-      entry: path.join(__dirname, '../../services/simulate/index.ts'),
-      handler: 'handler',
+      handler: 'index.handler',
+      code: lambda.Code.fromAsset(path.join(__dirname, '../../services/simulate/dist')),
       memorySize: 256,
       timeout: cdk.Duration.seconds(15),
       logGroup: new logs.LogGroup(this, 'SimulateLogs', {

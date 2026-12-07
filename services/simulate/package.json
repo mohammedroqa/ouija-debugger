@@ -6,10 +6,8 @@
     "build": "tsc",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@aws-sdk/client-lambda": "^3.600.0"
-  },
   "devDependencies": {
+    "@aws-sdk/client-lambda": "^3.1185.0",
     "@types/aws-lambda": "^8.10.137",
     "@types/node": "^20.0.0",
     "typescript": "^5.7.0",

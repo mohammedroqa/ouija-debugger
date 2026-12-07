@@ -6,7 +6,13 @@
     "strict": true,
     "esModuleInterop": true,
     "outDir": "dist",
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "moduleResolution": "node",
+    "declaration": true,
+    "sourceMap": true,
+    "rootDir": "."
   },
-  "include": ["bin", "lib"]
+  "include": ["bin", "lib"],
+  "exclude": ["node_modules", "cdk.out", "dist"]
 }
