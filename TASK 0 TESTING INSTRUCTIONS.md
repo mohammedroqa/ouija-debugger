@@ -415,6 +415,8 @@ aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/ouija" --query
 
 ## Troubleshooting
 
+### "NetworkError when attempting to fetch resource"
+
 **What:** I’m investigating the browser network error and checking whether the API’s CORS response is causing the request to fail.
 
 **Where:** I’m first bringing the browser window to the foreground and opening Developer Tools with F12. I select the Console tab in the visible Developer Tools panel and inspect the error. I then switch to the foreground Terminal window and run the API preflight check using the active shell prompt. Finally, I return to the browser and reload the page using the visible reload control near the address bar.
@@ -465,6 +467,8 @@ BODY=$(curl -s "${API_URL}/hello")
 **Why:** The hash character has a special meaning in URLs. Encoding it ensures that the complete incident ID is sent to the API as part of the path.
 
 ## Step 8 — Deliverable Packaging
+
+### 8.1 — Gather Metrics
 
 **What:** I’m collecting the incident count, diagnosed count, diagnosis confidence range, and hello-route latency for this test run.
 
