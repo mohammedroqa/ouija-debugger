@@ -1,9 +1,3 @@
-# Task 0 — Testing Narration and Commands
-## Introduction
-### Recording narration standard
-## What Success Looks Like
-## Prerequisites
-## Step 0 — Baseline Audit & Guardrail Lock
 ### 0.1 — Verify Directory Structure
 
 I’m using the Terminal window in the foreground. I click the active shell prompt in the lower part of the Terminal window, right-click there, and choose **Paste** from the context menu beside the prompt. This inserts the repository navigation and directory-check commands. With the Terminal shell focused, I press **Return** to run the checks. I’m confirming that the infrastructure, service, scripts, and web folders are present before I move on.
@@ -44,7 +38,6 @@ node --version  # Should be v20.x or higher
 npm --version   # Should be v9.x or higher
 npx cdk --version  # Should be v2.x
 ```
-## Step 1 — Repository Structure & CDK Scaffolding
 ### 1.1 — Check CDK Configuration
 
 In the foreground Terminal window, I click the active shell prompt in the lower input area, open the right-click context menu, and choose **Paste**. I paste the `cat infra/cdk.json` command and press **Return** in the focused shell. The configuration is printed in the Terminal output above the prompt. I’m checking that the CDK app points to `bin/app.ts`, the application entry point, rather than the stack construct file.
@@ -76,7 +69,6 @@ else
 fi
 cd ..
 ```
-## Step 2 — OIDC Authentication & GitHub Actions
 ### 2.1 — Verify Workflow File
 
 In the foreground Terminal window, I focus the active shell prompt near the bottom and use the context-menu **Paste** item to insert the workflow inspection commands. I press **Return** in the focused shell. The first command checks the workflow file in the repository’s `.github/workflows` folder; the second prints its opening lines in the Terminal output area. I’m looking for the workflow trigger and the GitHub OIDC token permission before relying on automated deployment.
@@ -99,7 +91,6 @@ I focus the active shell prompt in the lower part of the foreground Terminal win
 ```bash
 aws iam get-role --role-name ouija-github-actions-deploy-role --query 'Role.Arn' --output text 2>/dev/null || echo "Role not found (expected if not using GitHub Actions)"
 ```
-## Step 3 — Pipeline Execution & Guardrail Verification
 ### 3.1 — Deploy CDK Stack
 
 Before deployment, I confirm that the foreground Terminal session is targeting the intended sandbox AWS account and region. I click the active shell prompt near the bottom of that Terminal window, use the context-menu **Paste** command to insert the bootstrap and deployment commands, and press **Return** to run them. The Terminal output shows CDK’s progress and the final stack result. This operation can create billable resources, so I proceed only in the approved sandbox and treat the deployment output—not the narration—as evidence of success.
@@ -138,7 +129,6 @@ I click the active shell prompt in the lower part of the foreground Terminal win
 ```bash
 curl -s "${API_URL}/incidents" | jq .
 ```
-## Step 4 — Runtime Flow Verification
 ### 4.1 — Inject Test Logs via Simulate
 
 In the foreground Terminal window, I focus the active shell prompt near the bottom, right-click inside it, and select **Paste** from the context menu. I paste the simulate request and correlation-ID extraction block, then press **Return** to execute it. The response and correlation ID appear in the Terminal output area above the prompt. The selected scenario is a simulated database-connection failure; I use the returned correlation ID to trace the event through CloudWatch, ingestion, and the incident record.
@@ -210,7 +200,6 @@ else
   echo "No incident to verify"
 fi
 ```
-## Step 5 — Séance UI Testing
 ### 5.1 — Start Development Server
 
 I switch to the Terminal window that will run the frontend and click its active shell prompt in the lower part of that window. I right-click in the prompt area, choose **Paste** from the context menu, and insert the commands to enter the web directory and start Vite. I press **Return** in that focused Terminal shell. I leave this Terminal window open so the development server continues running while I check the browser.
@@ -231,7 +220,6 @@ curl -s http://localhost:5173/ouija-debugger/ | grep -o "Ouija Debugger"
 
 I move to the browser window and click the address bar at the top of the browser, enter the local Ouija page URL, and press **Return**. Once the page loads, I click the **Simulate Logs** button in the visible controls area of the Ouija page. I open the scenario selector in that same controls area and choose **DB Connection Failed**. I then click **Inject Log Batch**, identifying the button where it appears in the page. After the incidents list updates, I select the new incident card in the incident-list area. I click **Ask the Spirits** in the selected incident’s action area. I watch the séance board in the main content area as the planchette animation displays the diagnosis, then read the plain-text diagnosis panel directly below the board. I describe the actual position of each control as it appears in this recording; I do not call a control by a location that is not visible.
 
-## Step 6 — Cost and Performance Verification
 ### 6.1 — Verify Lambda Configurations
 
 I return to the foreground Terminal window and click its active shell prompt near the bottom. I right-click inside the prompt, choose **Paste** from the context menu, and insert the Lambda configuration queries. I press **Return** to run them and inspect the results in the Terminal output area above the prompt. For each named function, I compare the observed runtime, timeout, and memory size with the Task 0 configuration targets. These are deployed settings, not performance measurements.
@@ -260,7 +248,6 @@ aws logs describe-log-groups --log-group-name-prefix "/aws/lambda/ouija" --query
 
 I review the phase checklist on screen from top to bottom. For each row, I locate the phase name in the left column, its status cell in the middle column, and the evidence or notes cell on the right. I record **Passed** only where the corresponding command output, AWS result, or browser observation has been captured and reviewed. I leave any unverified phase as pending or failed rather than marking the whole task complete by assumption.
 
-## Troubleshooting
 ### "NetworkError when attempting to fetch resource"
 
 I bring the browser window to the foreground and open Developer Tools with **F12**; I select the **Console** tab in the Developer Tools panel, which is docked or positioned beside the page. I inspect the visible error message. To test the API’s CORS response, I switch to the foreground Terminal window, click its active prompt near the bottom, choose **Paste** from the prompt’s context menu, and run the supplied curl command with **Return**. I then return to the browser and use the browser’s reload control near the address bar to perform the hard refresh. I describe the actual on-screen position of the Console, reload control, and Terminal window in the recording.
@@ -290,7 +277,6 @@ BODY=$(curl -s "${API_URL}/hello")
 
 To redeploy, I click the active shell prompt in the lower part of the foreground Terminal window, open the context menu, select **Paste**, and run the CDK deployment commands with **Return**. To test the incident URL, I again focus the same shell prompt, paste the incident-ID encoding block, and press **Return**. I inspect the resulting response in the Terminal output area. The hash characters are converted to percent-encoded form so the incident ID is transmitted correctly in the URL.
 
-## Step 8 — Deliverable Packaging
 ### 8.1 — Gather Metrics
 
 In the foreground Terminal window, I click the active shell prompt in the lower input area, right-click, and choose **Paste** from the context menu. I paste the metrics collection block and press **Return** in the focused shell. The incident counts, diagnosis counts, confidence range, and measured hello latency print in the Terminal output area. These are inputs to the evidence report; I still need separately measured error counts, diagnosis latency, and actual spend before declaring every guardrail satisfied.
@@ -415,11 +401,8 @@ cd infra
 npx cdk destroy --yes
 cd ..
 
-# Delete IAM roles (if manually created)
 # aws iam delete-role --role-name ouija-github-actions-deploy-role
 ```
 ## Conclusion
 
 I finish by reviewing the Task 0 results and the saved deliverables on screen. I identify the measured evidence for infrastructure, OIDC, deployment, runtime checks, interface behavior, cost, and performance. I state which criteria passed and name any remaining gap. I describe Task 0 as a verified baseline only when every required acceptance check is supported by recorded evidence; otherwise, I report it as incomplete or awaiting verification.
-
-### What This Means
