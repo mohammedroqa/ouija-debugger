@@ -511,7 +511,7 @@ cat > deliverables/"final output 1.json" << 'JSONEOF'
   "passCriteriaLowestSetting": {
     "errors": 0,
     "maxLatencyMsNonDiagnosis": 2000,
-    "maxLatencyMsDiagnosis": 20000
+    "maxLatencyMsDiagnosis": 5000
   },
   "runsOrFixes": [
     {
@@ -555,7 +555,6 @@ cat > deliverables/"final output 1.json" << 'JSONEOF'
   ]
 }
 JSONEOF
-# Note: The actual implementation uses shell variable substitution to populate placeholders
 
 echo "Generated final output 1.json"
 jq '.runsOrFixes[0].metrics' deliverables/"final output 1.json"
