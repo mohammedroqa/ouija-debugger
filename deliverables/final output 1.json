@@ -11,7 +11,7 @@
   },
   "runsOrFixes": [
     {
-      "runId": "task-1-run-01",
+      "runId": "task-1-run-02",
       "kind": "task-completion",
       "timestamp": "2026-12-09T19:22:00+03:00",
       "status": "completed",
@@ -29,11 +29,11 @@
         "ouija-ingest-fn": {"memoryMb": 512, "timeoutSec": 10, "runtime": "nodejs24.x"}
       },
       "metrics": {
-        "durationMs": {"hello-route": 822},
+        "durationMs": {"hello-route": 784},
         "estimatedDailySpendUsd": 0.00,
         "withinDailyCap": true,
         "passedLowestSettingCriteria": true,
-        "latencyWithinThreshold": 822,
+        "latencyWithinThreshold": 784,
         "diagnosisConfidence": {"min": 0.88, "max": 0.88}
       },
       "incidentsFound": [
