@@ -22,6 +22,14 @@ export class OuijaStack extends cdk.Stack {
       pointInTimeRecoverySpecification: {
         pointInTimeRecoveryEnabled: false,
       },
+      encryption: ddb.TableEncryption.DEFAULT,
+    });
+
+    // Add Global Secondary Index
+    incidentsTable.addGlobalSecondaryIndex({
+      indexName: 'service-status-index',
+      partitionKey: { name: 'service', type: ddb.AttributeType.STRING },
+      sortKey: { name: 'lastSeen', type: ddb.AttributeType.STRING },
     });
 
     // ==================== HELLO FUNCTION ====================
@@ -67,11 +75,13 @@ export class OuijaStack extends cdk.Stack {
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
+      reservedConcurrentExecutions: 5,
     });
     incidentsTable.grantWriteData(ingest);
 
     // ==================== DIAGNOSE FUNCTION ====================
     // Uses simulated LLM feedback instead of Bedrock
+    // Reserved concurrency for cost control (Bedrock calls can be expensive)
     const diagnose = new lambda.Function(this, 'DiagnoseFn', {
       functionName: 'ouija-diagnose-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
@@ -86,6 +96,7 @@ export class OuijaStack extends cdk.Stack {
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
+      reservedConcurrentExecutions: 10,
     });
     incidentsTable.grantReadWriteData(diagnose);
 
