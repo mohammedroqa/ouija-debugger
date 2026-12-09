@@ -81,7 +81,7 @@ export class OuijaStack extends cdk.Stack {
 
     // ==================== DIAGNOSE FUNCTION ====================
     // Uses simulated LLM feedback instead of Bedrock
-    // Reserved concurrency for cost control (Bedrock calls can be expensive)
+    // No reserved concurrency (diagnose function is simple, no external API calls)
     const diagnose = new lambda.Function(this, 'DiagnoseFn', {
       functionName: 'ouija-diagnose-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
@@ -96,7 +96,6 @@ export class OuijaStack extends cdk.Stack {
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
-      reservedConcurrentExecutions: 10,
     });
     incidentsTable.grantReadWriteData(diagnose);
 
