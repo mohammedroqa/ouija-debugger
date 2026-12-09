@@ -75,7 +75,6 @@ export class OuijaStack extends cdk.Stack {
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
-      reservedConcurrentExecutions: 5,
     });
     incidentsTable.grantWriteData(ingest);
 
