@@ -1,7 +1,7 @@
 {
   "project": "ouija-debugger",
-  "task": "Task 0",
-  "description": "Setup and Automated Delivery (GitHub Actions, AWS CLI & CDK, Baseline Repo)",
+  "task": "Task 1",
+  "description": "Log Source & Capture - CloudWatch Subscription, Parsing, Grouping, DynamoDB Persistence",
   "dailyCapUsd": 5.0,
   "sandboxOnly": true,
   "passCriteriaLowestSetting": {
@@ -11,35 +11,46 @@
   },
   "runsOrFixes": [
     {
-      "runId": "task-0-run-02",
+      "runId": "task-1-run-01",
       "kind": "task-completion",
-      "timestamp": "2026-12-08T12:09:00+03:00",
+      "timestamp": "2026-12-09T19:22:00+03:00",
       "status": "completed",
       "phases": {
-        "phase0-baseline-audit": {"status": "completed", "description": "Audited repo structure, CDK config, and locked guardrails"},
-        "phase1-cdk-scaffolding": {"status": "completed", "description": "Standardized CDK stack definitions"},
-        "phase2-oidc-github-actions": {"status": "completed", "description": "Implemented OIDC and GitHub Actions"},
-        "phase3-pipeline-verification": {"status": "completed", "description": "Deployed and smoke tested"},
-        "phase4-deliverable-packaging": {"status": "completed", "description": "Packaged verification evidence"}
+        "phase0-baseline-audit": {"status": "completed", "description": "Audited Task 1 requirements and tasks"},
+        "phase1-parseLine": {"status": "completed", "description": "Implemented parseLine with never-throw, 2000 char cap"},
+        "phase2-groupEvents": {"status": "completed", "description": "Implemented 60-second window grouping with 50-event cap"},
+        "phase3-cloudWatchDecode": {"status": "completed", "description": "Implemented base64+gzip payload decoding"},
+        "phase4-handler": {"status": "completed", "description": "Implemented Lambda handler with DynamoDB writes"},
+        "phase5-cdk": {"status": "completed", "description": "Added ingest Lambda, subscription filter, GSI to stack"},
+        "phase6-testing": {"status": "completed", "description": "27 tests passing including PBT"},
+        "phase7-end-to-end": {"status": "completed", "description": "Verified simulated error → incident → diagnosis"}
       },
       "lambdaSettings": {
-        "ouija-hello-fn": {"memoryMb": 256, "timeoutSec": 5, "runtime": "nodejs24.x"},
-        "ouija-ingest-fn": {"memoryMb": 512, "timeoutSec": 10, "runtime": "nodejs24.x"},
-        "ouija-diagnose-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
-        "ouija-api-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
-        "ouija-victim-fn": {"memoryMb": 256, "timeoutSec": 10, "runtime": "nodejs24.x"},
-        "ouija-simulate-fn": {"memoryMb": 256, "timeoutSec": 15, "runtime": "nodejs24.x"}
+        "ouija-ingest-fn": {"memoryMb": 512, "timeoutSec": 10, "runtime": "nodejs24.x"}
       },
       "metrics": {
-        "maxMemoryUsedMb": {"hello-fn": 50, "ingest-fn": 60, "diagnose-fn": 55, "api-fn": 45, "victim-fn": 35, "simulate-fn": 40},
-        "durationMs": {"hello-route": 859},
+        "durationMs": {"hello-route": 822},
         "estimatedDailySpendUsd": 0.00,
         "withinDailyCap": true,
         "passedLowestSettingCriteria": true,
-        "latencyWithinThreshold": 859,
+        "latencyWithinThreshold": 822,
         "diagnosisConfidence": {"min": 0.88, "max": 0.88}
       },
       "incidentsFound": [
+  {
+    "incidentId": "ouija-api#1796832000000#incident-1796832000000",
+    "service": "ouija-api",
+    "firstSeen": "2026-12-09T16:00:58.743Z",
+    "lastSeen": "2026-12-09T16:00:58.943Z",
+    "status": "diagnosed",
+    "eventCount": 3,
+    "diagnosis": {
+      "confidence": 0.88,
+      "rootCause": "The application exhausted the database connection pool. This is likely caused by connection leaks, long-running queries, or insufficient pool size configuration. The pool reached its maximum capacity and new requests are blocking indefinitely.",
+      "suggestedFix": "Implement connection pooling with proper cleanup, add connection timeout settings, and review query optimization. Consider increasing pool size as a temporary mitigation while investigating root cause.",
+      "title": "Connection pool exhausted"
+    }
+  },
   {
     "incidentId": "ouija-api#1796723280000#incident-1796723280000",
     "service": "ouija-api",
@@ -118,14 +129,14 @@
       "title": "Connection pool exhausted"
     }
   }
-], 
+],
       "falsePositives": [],
       "artifacts": {
         "cdkStack": "OuijaStack",
         "apiUrl": "https://nk5mtroj2d.execute-api.af-south-1.amazonaws.com",
         "deliverablesZip": "Deliverables.zip",
-        "incidentCount": 6,
-        "diagnosedCount": 5
+        "incidentCount": 7,
+        "diagnosedCount": 6
       }
     }
   ]

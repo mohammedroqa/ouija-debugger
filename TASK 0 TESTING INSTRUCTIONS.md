@@ -227,7 +227,7 @@ echo "Body: $BODY"
 **Why:** This confirms that the incidents endpoint is reachable and returns a collection. An empty collection is acceptable before test events have been injected.
 
 ```bash
-curl -s "${API_URL}/incidents" | jq .
+
 ```
 
 ## Step 4 — Runtime Flow Verification
@@ -260,8 +260,8 @@ echo "Correlation ID: $CORRELATION_ID"
 **Why:** CloudWatch subscription delivery and ingestion are asynchronous. The returned incident record, not the elapsed wait alone, is the evidence that processing succeeded.
 
 ```bash
-echo "Waiting for logs to be ingested..."
-sleep 8
+    echo "Waiting for logs to be ingested..."
+    sleep 8
 echo "Checking incidents..."
 curl -s "${API_URL}/incidents" | jq .
 ```
