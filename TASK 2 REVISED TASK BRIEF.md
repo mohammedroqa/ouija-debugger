@@ -162,7 +162,7 @@ Reject a candidate if **any** unique test event is missing without an explicit, 
 
 Among candidates that pass every gate, select the one with the lower measured daily cost and simpler recovery/operational burden. If Candidate A passes all gates, prefer its simpler direct path unless Candidate B demonstrates a material reliability benefit without violating latency or cost. If Candidate A fails under burst or memory pressure and Candidate B passes all gates, select Candidate B. If neither passes, do not claim completion: revise the implementation and repeat the comparison.
 
-Keep CloudWatch source-to-persistence delay separate in the results. AWS documents subscription delivery as usually less than three minutes, so it must not be silently treated as equivalent to the 2-second Lambda execution or HTTP route target.
+Keep CloudWatch source-to-persistence delay separate in the results. Measure it from the test source timestamp to the first durable persistence acknowledgement; do not assign it the 2-second Lambda execution or HTTP route target, and do not claim an unmeasured delivery-time guarantee.
 
 **Phase 4 output:** A comparison table, the selected implementation with measured reasons, raw run evidence, and an explicit pass/fail decision against every gate.
 
