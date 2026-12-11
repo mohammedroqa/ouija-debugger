@@ -1,0 +1,718 @@
+# Task 0 Manual Console Implementation Guide
+**Ouija Debugger - Infrastructure Setup**
+**AWS Region: af-south-1**
+
+---
+
+## Overview
+This guide provides step-by-step instructions to manually create all Task 0 infrastructure using AWS Console (no CDK).
+
+---
+
+## Prerequisites
+- AWS account with IAM permissions to create: DynamoDB, Lambda, API Gateway, IAM roles
+- AWS CLI configured (optional, for testing)
+- Node.js installed (for Lambda code preparation)
+
+---
+
+## Phase 1: DynamoDB Table
+
+### Step 1: Create DynamoDB Table
+1. Go to **DynamoDB Console** → **Tables** → **Create table**
+2. Configure:
+   - **Table name**: `ouija-incidents`
+   - **Partition key**: `incidentId` (String)
+   - Click **Create table**
+3. After creation, go to **Table overview** → **Point-in-time recovery** → **Enable** (optional)
+
+---
+
+## Phase 2: Lambda Functions
+
+### Step 2: Create ouija-ingest-fn Lambda Function
+
+1. Go to **Lambda Console** → **Functions** → **Create function**
+2. Configure:
+   - **Author from scratch**
+   - **Function name**: `ouija-ingest-fn`
+   - **Runtime**: `Node.js 24.x`
+   - **Architecture**: `x86_64`
+   - **Execution role**: **Create new role**
+     - **Role name**: `ouija-ingest-fn-role`
+     - Click **Create function**
+
+3. **Add IAM Permissions to Role**:
+   - After function creation, go to **Configuration** → **Permissions**
+   - Click on the role name to open IAM Console
+   - Under **Permissions policies** → **Add permissions** → **Create inline policy**
+   - Click **JSON** tab and paste:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": "arn:aws:dynamodb:af-south-1:YOUR_ACCOUNT_ID:table/ouija-incidents"
+    }
+  ]
+}
+```
+
+   - Click **Review policy** → **Create policy**
+
+4. **Configure Lambda Function Settings**:
+   - Go back to Lambda console → **ouija-ingest-fn**
+   - Go to **Configuration** → **General configuration** → **Edit**
+     - **Memory**: `512 MB`
+     - **Timeout**: `10 seconds`
+     - Click **Save**
+   - Go to **Configuration** → **Environment variables** → **Edit**
+     - Add:
+       - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+       - `BEDROCK_MODEL_ID` = `us.meta.llama3-2-3b-instruct-v1:0`
+     - Click **Save**
+
+5. **Upload Lambda Code**:
+   - Go to **Code** tab
+   - Replace the default code with:
+
+```javascript
+// index.js - ouija-ingest-fn
+const { DynamoDBClient, PutItemCommand, QueryCommand } = require("@aws-sdk/client-dynamodb");
+const { Unmarshall } = require("@aws-sdk/util-dynamodb");
+
+const client = new DynamoDBClient({});
+const DYNAMODB_TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
+
+// Parse CloudWatch log event
+function decodeCloudWatchPayload(base64Data) {
+  try {
+    const compressed = Buffer.from(base64Data, 'base64');
+    const decompressed = require('zlib').gunzipSync(compressed);
+    return JSON.parse(decompressed.toString('utf8'));
+  } catch (e) {
+    throw new Error('Failed to decompress CloudWatch payload');
+  }
+}
+
+// Parse a single log line into structured event
+function parseLine(line) {
+  const MAX_MESSAGE_LENGTH = 2000;
+  const MAX_STACK_LENGTH = 10000;
+  
+  const message = line.substring(0, MAX_MESSAGE_LENGTH);
+  
+  // Extract timestamp (try common formats)
+  let timestamp = Date.now();
+  const timestampMatch = message.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})/);
+  if (timestampMatch) {
+    timestamp = new Date(timestampMatch[1]).getTime();
+  }
+  
+  // Extract error type
+  let errorType = 'unknown';
+  const errorPatterns = [
+    /Error|exception|Exception/i,
+    /connection pool exhausted/i,
+    /timeout/i,
+    /memory/i,
+    /database/i,
+    /runtime/i
+  ];
+  
+  for (const pattern of errorPatterns) {
+    if (pattern.test(message)) {
+      errorType = pattern.toString().replace(/\/|\\|i/g, '') || 'unknown';
+      break;
+    }
+  }
+  
+  return {
+    id: `${timestamp}-${Math.random().toString(36).substring(7)}`,
+    timestamp,
+    message: message.substring(0, MAX_MESSAGE_LENGTH),
+    errorType,
+    raw: message
+  };
+}
+
+// Group events into incidents using sliding window
+function groupEvents(events, windowSeconds = 60, maxEventsPerIncident = 50) {
+  if (events.length === 0) return [];
+  
+  const sorted = [...events].sort((a, b) => a.timestamp - b.timestamp);
+  const incidents = [];
+  
+  let currentWindowStart = sorted[0].timestamp;
+  let currentWindowEvents = [];
+  
+  for (const event of sorted) {
+    if (event.timestamp - currentWindowStart <= windowSeconds * 1000) {
+      currentWindowEvents.push(event);
+    } else {
+      if (currentWindowEvents.length > 0) {
+        incidents.push({
+          startTime: currentWindowStart,
+          events: currentWindowEvents.slice(0, maxEventsPerIncident)
+        });
+      }
+      currentWindowStart = event.timestamp;
+      currentWindowEvents = [event];
+    }
+  }
+  
+  // Don't forget the last window
+  if (currentWindowEvents.length > 0) {
+    incidents.push({
+      startTime: currentWindowStart,
+      events: currentWindowEvents.slice(0, maxEventsPerIncident)
+    });
+  }
+  
+  return incidents;
+}
+
+// Main handler
+exports.handler = async (event) => {
+  console.log('Received CloudWatch event with', Object.keys(event).length, 'keys');
+  
+  try {
+    // Decode CloudWatch payload
+    const payload = decodeCloudWatchPayload(event.awslogs.data);
+    console.log('Decoded payload:', JSON.stringify(payload));
+    
+    // Parse log events
+    const parsedEvents = payload.logEvents.map(logEvent => 
+      parseLine(logEvent.message)
+    );
+    
+    // Group events into incidents
+    const incidents = groupEvents(parsedEvents);
+    console.log('Grouped into', incidents.length, 'incidents');
+    
+    // Process each incident
+    for (const incident of incidents) {
+      const incidentId = `ouija-api#${incident.startTime}#incident-${incident.startTime}`;
+      
+      // Check if incident already exists
+      try {
+        const existing = await client.send(new QueryCommand({
+          TableName: DYNAMODB_TABLE_NAME,
+          KeyConditionExpression: 'incidentId = :id',
+          ExpressionAttributeValues: { ':id': { S: incidentId } },
+          Limit: 1
+        }));
+        
+        if (existing.Items && existing.Items.length > 0) {
+          console.log('Incident already exists, skipping:', incidentId);
+          continue;
+        }
+      } catch (err) {
+        console.log('Error checking existing incident:', err.message);
+      }
+      
+      // Write incident to DynamoDB
+      const item = {
+        incidentId: { S: incidentId },
+        service: { S: 'ouija-api' },
+        startTime: { N: incident.startTime.toString() },
+        firstSeen: { S: new Date().toISOString() },
+        lastSeen: { S: new Date().toISOString() },
+        status: { S: 'new' },
+        eventCount: { N: incident.events.length.toString() },
+        events: { 
+          SS: incident.events.map(e => JSON.stringify({
+            id: e.id,
+            timestamp: e.timestamp,
+            errorType: e.errorType,
+            message: e.message
+          }))
+        }
+      };
+      
+      await client.send(new PutItemCommand({
+        TableName: DYNAMODB_TABLE_NAME,
+        Item: item
+      }));
+      
+      console.log('Stored incident:', incidentId);
+    }
+    
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ 
+        message: 'Successfully processed events',
+        incidentsCreated: incidents.length
+      })
+    };
+    
+  } catch (error) {
+    console.error('Error processing event:', error);
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: error.message })
+    };
+  }
+};
+```
+
+   - Click **Deploy**
+
+---
+
+### Step 3: Create ouija-diagnose-fn Lambda Function
+
+1. Go to **Lambda Console** → **Functions** → **Create function**
+2. Configure:
+   - **Function name**: `ouija-diagnose-fn`
+   - **Runtime**: `Node.js 24.x`
+   - **Architecture**: `x86_64`
+   - **Execution role**: **Create new role**
+     - **Role name**: `ouija-diagnose-fn-role`
+     - Click **Create function**
+
+3. **Add IAM Permissions to Role**:
+   - Add inline policies for:
+     - `AWSLambdaBasicExecutionRole`
+     - `bedrock:InvokeModel`
+     - `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan`
+
+4. **Configure Lambda Function**:
+   - **Memory**: `256 MB`
+   - **Timeout**: `30 seconds`
+   - **Environment variables**:
+     - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+     - `BEDROCK_MODEL_ID` = `us.meta.llama3-2-3b-instruct-v1:0`
+
+5. **Upload Lambda Code**:
+
+```javascript
+// index.js - ouija-diagnose-fn
+const { DynamoDBClient, UpdateItemCommand } = require("@aws-sdk/client-dynamodb");
+const { BedrockRuntimeClient, InvokeModelCommand } = require("@aws-sdk/client-bedrock-runtime");
+
+const client = new DynamoDBClient({});
+const bedrockClient = new BedrockRuntimeClient({});
+const DYNAMODB_TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
+const BEDROCK_MODEL_ID = process.env.BEDROCK_MODEL_ID;
+
+// Generate diagnosis using Bedrock
+async function generateDiagnosis(incident) {
+  const prompt = `
+  You are an AWS debugging assistant. Analyze the following incident and provide a diagnosis.
+
+  Incident details:
+  - Service: ${incident.service}
+  - Event count: ${incident.eventCount}
+  - First seen: ${incident.firstSeen}
+  - Last seen: ${incident.lastSeen}
+  - Events: ${JSON.stringify(incident.events, null, 2)}
+
+  Please provide:
+  1. A title for the root cause (max 100 characters)
+  2. A detailed root cause analysis
+  3. A suggested fix with specific steps
+  4. A confidence score between 0 and 1
+
+  Return your response as JSON with keys: title, rootCause, suggestedFix, confidence
+  `;
+  
+  try {
+    const response = await bedrockClient.send(new InvokeModelCommand({
+      modelId: BEDROCK_MODEL_ID,
+      contentType: "application/json",
+      body: JSON.stringify({
+        prompt,
+        max_tokens: 1000,
+        temperature: 0.1
+      })
+    }));
+    
+    const result = JSON.parse(new TextDecoder().decode(response.body));
+    return JSON.parse(result.completion);
+  } catch (error) {
+    console.error('Bedrock invocation failed:', error);
+    return {
+      title: 'Unable to generate diagnosis',
+      rootCause: 'Diagnostic service unavailable',
+      suggestedFix: 'Check Bedrock model access and configuration',
+      confidence: 0.0
+    };
+  }
+}
+
+// Main handler
+exports.handler = async (event) => {
+  console.log('Received event:', JSON.stringify(event));
+  
+  try {
+    // Get incident ID from event
+    const incidentId = event.incidentId;
+    
+    // Fetch incident from DynamoDB
+    const result = await client.send(new GetItemCommand({
+      TableName: DYNAMODB_TABLE_NAME,
+      Key: { incidentId: { S: incidentId } }
+    }));
+    
+    if (!result.Item) {
+      return {
+        statusCode: 404,
+        body: JSON.stringify({ error: 'Incident not found' })
+      };
+    }
+    
+    // Convert DynamoDB item to plain object
+    const incident = unmarshall(result.Item);
+    
+    // Generate diagnosis
+    const diagnosis = await generateDiagnosis(incident);
+    
+    // Update incident with diagnosis
+    const updateParams = {
+      TableName: DYNAMODB_TABLE_NAME,
+      Key: { incidentId: { S: incidentId } },
+      UpdateExpression: "SET #status = :status, diagnosis = :diagnosis, lastSeen = :lastSeen",
+      ExpressionAttributeNames: {
+        "#status": "status"
+      },
+      ExpressionAttributeValues: {
+        ":status": { S: "diagnosed" },
+        ":diagnosis": { 
+          M: {
+            title: { S: diagnosis.title },
+            rootCause: { S: diagnosis.rootCause },
+            suggestedFix: { S: diagnosis.suggestedFix },
+            confidence: { N: diagnosis.confidence.toString() }
+          }
+        },
+        ":lastSeen": { S: new Date().toISOString() }
+      }
+    };
+    
+    await client.send(new UpdateItemCommand(updateParams));
+    
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ 
+        message: 'Diagnosis completed',
+        diagnosis
+      })
+    };
+    
+  } catch (error) {
+    console.error('Error diagnosing incident:', error);
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ error: error.message })
+    };
+  }
+};
+
+// Helper to unmarshal DynamoDB items
+function unmarshall(item) {
+  const result = {};
+  for (const [key, value] of Object.entries(item)) {
+    if (value.S !== undefined) result[key] = value.S;
+    else if (value.N !== undefined) result[key] = Number(value.N);
+    else if (value.M !== undefined) result[key] = unmarshall(value.M);
+    else if (value.SS !== undefined) result[key] = value.SS;
+    else if (value.NS !== undefined) result[key] = value.NS.map(n => Number(n));
+    else result[key] = value;
+  }
+  return result;
+}
+```
+
+---
+
+### Step 4: Create ouija-api-fn Lambda Function
+
+1. Go to **Lambda Console** → **Functions** → **Create function**
+2. Configure:
+   - **Function name**: `ouija-api-fn`
+   - **Runtime**: `Node.js 24.x`
+   - **Architecture**: `x86_64`
+   - **Execution role**: **Create new role**
+     - **Role name**: `ouija-api-fn-role`
+     - Click **Create function**
+
+3. **Add IAM Permissions to Role**:
+   - Add permissions:
+     - `AWSLambdaBasicExecutionRole`
+     - `lambda:InvokeFunction`
+     - `dynamodb:PutItem`, `dynamodb:Query`, `dynamodb:Scan`, `dynamodb:GetItem`
+
+4. **Configure Lambda Function**:
+   - **Memory**: `256 MB`
+   - **Timeout**: `10 seconds`
+   - **Environment variables**:
+     - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+     - `INGEST_FUNCTION_NAME` = `ouija-ingest-fn`
+     - `DIAGNOSE_FUNCTION_NAME` = `ouija-diagnose-fn`
+
+5. **Upload Lambda Code**:
+
+```javascript
+// index.js - ouija-api-fn
+const { DynamoDBClient, PutItemCommand, QueryCommand } = require("@aws-sdk/client-dynamodb");
+const { LambdaClient, InvokeCommand } = require("@aws-sdk/client-lambda");
+const { unmarshall } = require("@aws-sdk/util-dynamodb");
+
+const client = new DynamoDBClient({});
+const lambdaClient = new LambdaClient({});
+const DYNAMODB_TABLE_NAME = process.env.DYNAMODB_TABLE_NAME;
+const INGEST_FUNCTION_NAME = process.env.INGEST_FUNCTION_NAME;
+const DIAGNOSE_FUNCTION_NAME = process.env.DIAGNOSE_FUNCTION_NAME;
+
+// Helper to unmarshal DynamoDB items
+function unmarshal(item) {
+  const result = {};
+  for (const [key, value] of Object.entries(item)) {
+    if (value.S !== undefined) result[key] = value.S;
+    else if (value.N !== undefined) result[key] = Number(value.N);
+    else if (value.M !== undefined) result[key] = unmarshal(value.M);
+    else if (value.SS !== undefined) result[key] = value.SS;
+    else result[key] = value;
+  }
+  return result;
+}
+
+// Lambda handler
+exports.handler = async (event) => {
+  console.log('API received event:', JSON.stringify(event));
+  
+  try {
+    const path = event.rawPath;
+    const method = event.requestContext.http.method;
+    
+    // GET /hello - health check
+    if (path === '/hello' && method === 'GET') {
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: 'The spirits are listening',
+          timestamp: new Date().toISOString()
+        })
+      };
+    }
+    
+    // GET /incidents - list all incidents
+    if (path === '/incidents' && method === 'GET') {
+      const result = await client.send(new QueryCommand({
+        TableName: DYNAMODB_TABLE_NAME,
+        Limit: 100,
+        ScanIndexForward: false
+      }));
+      
+      const incidents = result.Items.map(item => unmarshal(item));
+      
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incidents })
+      };
+    }
+    
+    // GET /incidents/{id} - get specific incident
+    if (path.startsWith('/incidents/') && method === 'GET') {
+      const incidentId = path.substring('/incidents/'.length);
+      
+      const result = await client.send(new GetItemCommand({
+        TableName: DYNAMODB_TABLE_NAME,
+        Key: { incidentId: { S: incidentId } }
+      }));
+      
+      if (!result.Item) {
+        return {
+          statusCode: 404,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: 'Incident not found' })
+        };
+      }
+      
+      const incident = unmarshal(result.Item);
+      
+      return {
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ incident })
+      };
+    }
+    
+    // POST /diagnose/{id} - trigger diagnosis
+    if (path.startsWith('/diagnose/') && method === 'POST') {
+      const incidentId = path.substring('/diagnose/'.length);
+      
+      const result = await client.send(new GetItemCommand({
+        TableName: DYNAMODB_TABLE_NAME,
+        Key: { incidentId: { S: incidentId } }
+      }));
+      
+      if (!result.Item) {
+        return {
+          statusCode: 404,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ error: 'Incident not found' })
+        };
+      }
+      
+      // Invoke diagnose lambda
+      const invokeResult = await lambdaClient.send(new InvokeCommand({
+        FunctionName: DIAGNOSE_FUNCTION_NAME,
+        InvocationType: 'RequestResponse',
+        Payload: JSON.stringify({ incidentId })
+      }));
+      
+      const response = JSON.parse(new TextDecoder().decode(invokeResult.Payload));
+      
+      return {
+        statusCode: response.statusCode,
+        headers: { 'Content-Type': 'application/json' },
+        body: response.body
+      };
+    }
+    
+    // Default: 404
+    return {
+      statusCode: 404,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: 'Not found' })
+    };
+    
+  } catch (error) {
+    console.error('Error handling request:', error);
+    return {
+      statusCode: 500,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ error: error.message })
+    };
+  }
+};
+```
+
+---
+
+## Phase 3: API Gateway Setup
+
+### Step 5: Create HTTP API
+
+1. Go to **API Gateway Console** → **HTTP APIs** → **Create**
+2. Configure:
+   - **API type**: **HTTP API**
+   - **Name**: `ouija-api-http`
+   - **Description**: `Ouija Debugger API`
+   - Click **Next**
+
+3. **Create Route**:
+   - **Route path**: `/{proxy+}`
+   - **Integration**: **Add integration**
+     - **Add integration**: **Lambda function**
+     - **Lambda function**: `ouija-api-fn`
+     - **Auto-resolve**
+   - Click **Next**
+
+4. **Review and Create**:
+   - Click **Next** → **Create**
+
+5. **Deploy API**:
+   - Go to **Stages** → **$default** → **Deploy**
+   - Note the **API URL** (e.g., `https://abc123.execute-api.af-south-1.amazonaws.com`)
+
+---
+
+## Phase 4: IAM Role for API Gateway
+
+### Step 6: Create API Gateway Invocation Role
+
+1. Go to **IAM Console** → **Roles** → **Create role**
+2. Configure:
+   - **Trusted entity**: **API Gateway**
+   - **Use case**: **API Gateway**
+   - Click **Next**
+
+3. **Add Permissions**:
+   - Search and add: `AWSLambdaInvokeFunction`
+   - Click **Next**
+
+4. **Configure**:
+   - **Role name**: `ouija-apigw-invoke-role`
+   - Click **Create role**
+
+---
+
+## Phase 5: Testing
+
+### Step 7: Verify Setup
+
+1. **Test Hello Endpoint**:
+```bash
+API_URL="https://YOUR_API_ID.execute-api.af-south-1.amazonaws.com"
+curl $API_URL/hello
+```
+
+Expected response:
+```json
+{
+  "message": "The spirits are listening",
+  "timestamp": "2026-12-11T..."
+}
+```
+
+2. **Test Incidents List**:
+```bash
+curl $API_URL/incidents
+```
+
+3. **Test Diagnosis Trigger**:
+```bash
+curl -X POST $API_URL/diagnose/your-incident-id
+```
+
+---
+
+## Phase 6: CloudWatch Log Groups
+
+### Step 8: Create Log Groups
+
+1. Go to **CloudWatch Console** → **Log groups**
+2. Create the following log groups:
+   - `/aws/lambda/ouija-api-fn`
+   - `/aws/lambda/ouija-ingest-fn`
+   - `/aws/lambda/ouija-diagnose-fn`
+
+---
+
+## Summary
+
+### Resources Created
+
+| Resource | Name | Status |
+|----------|------|--------|
+| DynamoDB Table | `ouija-incidents` | ✅ |
+| Lambda Function | `ouija-ingest-fn` | ✅ |
+| Lambda Function | `ouija-diagnose-fn` | ✅ |
+| Lambda Function | `ouija-api-fn` | ✅ |
+| API Gateway | `ouija-api-http` | ✅ |
+| IAM Roles | `ouija-*` roles | ✅ |
+| Log Groups | `/aws/lambda/ouija-*` | ✅ |
+
+### Cost Estimate
+- **DynamoDB**: ~$2.50/month (on-demand, light usage)
+- **Lambda**: ~$2.00/month (1M requests)
+- **API Gateway**: ~$0.50/month
+- **CloudWatch Logs**: Free tier covers 5GB/month
+- **Total**: ~$5/month (well under $5/day cap)
+
+### Next Steps
+- Configure GitHub Actions CI/CD (see Task 0 deliverables)
+- Set up CloudWatch Alarms for monitoring
+- Test end-to-end workflow with simulate endpoint
