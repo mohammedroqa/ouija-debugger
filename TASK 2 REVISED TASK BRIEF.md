@@ -25,7 +25,7 @@ The selected implementation must demonstrate all of the following in the sandbox
 - **Estimated total project spend below $5 per day**, calculated from measured invocation, event, storage, and queue volumes and an explicitly stated daily traffic envelope.
 - The evidence must show the selected candidate improves actual event persistence and incident visibility, not merely that a different Lambda memory value was deployed.
 
-CloudWatch source-to-DynamoDB delivery delay must be measured and reported separately from Lambda handler duration and HTTP route latency. Do not describe the 2-second application latency target as a guaranteed CloudWatch subscription delivery time.
+CloudWatch source-to-DynamoDB delivery delay must be measured and reported separately from Lambda handler duration and HTTP route latency. Do not describe the 2-second application latency target as a guaranteed CloudWatch subscription delivery time. CloudWatch subscription metrics are published in the AWS/Logs namespace; interpret them at the subscription-filter dimensions and keep forwarding evidence distinct from DynamoDB persistence evidence.
 
 ---
 
@@ -64,13 +64,14 @@ Use the same test correlation ID and time window throughout the investigation.
 2. **CloudWatch Logs delivery boundary**
    - Open **CloudWatch → Metrics → All metrics → AWS/Logs**.
    - Filter to the victim log group and its subscription-filter dimensions.
-   - Compare **IncomingLogEvents** with **ForwardedLogEvents** and inspect **DeliveryErrors** and **DeliveryThrottling**. These show whether a problem occurred before the Lambda handler received the data.
-   - Do not use ForwardedLogEvents as proof that the DynamoDB write succeeded; it is a delivery-boundary metric, not a persistence acknowledgement.
+   - Use the controlled fixture's known log-line count and filter levels to calculate the expected number of matching events. Compare that expected matching count with **ForwardedLogEvents** for the victim log group and subscription filter; do not compare ForwardedLogEvents directly with all IncomingLogEvents when the filter intentionally excludes INFO/DEBUG lines.
+   - Inspect **DeliveryErrors** and **DeliveryThrottling** with the `LogGroupName`, `DestinationType`, and `FilterName` dimensions. These expose failures/throttling at the subscription destination boundary.
+   - Do not use ForwardedLogEvents as proof that the DynamoDB write succeeded; it is a delivery-boundary metric, not a persistence acknowledgement. CloudWatch documents retry behavior for retryable delivery errors, but non-retryable destination errors such as access denied are not automatically redelivered.
 
 3. **DynamoDB persistence**
    - Open **DynamoDB → Tables → ouija-incidents → Explore table items** and inspect the incident's `pk`, `sk`, service, timestamps, event preview, and status.
    - After the new event ledger is implemented, query the related `ouija-incident-events` records and reconcile their stable source IDs against the test fixture.
-   - Inspect table metrics for write throttling, system errors, and successful request latency. Correlate write failures with the ingest Lambda log stream.
+   - Inspect table metrics for **ThrottledRequests**, **SystemErrors**, **ConsumedWriteCapacityUnits**, and **SuccessfulRequestLatency** where those metrics are emitted. Correlate write failures with the ingest Lambda log stream.
 
 4. **Queue candidate only**
    - Open **SQS → Queues → the Task 2 ingest queue** and inspect visible/in-flight messages, oldest-message age, and the DLQ.
@@ -84,9 +85,10 @@ Another likely mistake is to increase Lambda memory and treat a faster invocatio
 
 **Technical references**
 
-- [CloudWatch Logs subscription filter metrics and retry behavior](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch-Logs-Monitoring-CloudWatch-Metrics.html)
+- [CloudWatch Logs subscription filters: payload format and unique event IDs](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/SubscriptionFilters.html)
+- [CloudWatch Logs metrics: IncomingLogEvents, ForwardedLogEvents, DeliveryErrors, and DeliveryThrottling](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch-Logs-Monitoring-CloudWatch-Metrics.html)
 - [Lambda REPORT log fields for Node.js](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-logging.html)
-- [Lambda memory and CPU configuration](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html)
+- [Lambda memory configuration](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html)
 - [Lambda with SQS: failure handling and partial batch responses](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html)
 - [Configuring an SQS event source mapping and DLQ](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html)
 
