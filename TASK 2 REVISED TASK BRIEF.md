@@ -7,7 +7,7 @@
 
 ## Goal
 
-Improve the existing Ouija Debugger ingest path so that every qualifying CloudWatch log event is either persisted once or explicitly reported as failed. Events must not disappear silently when a service produces more than 50 errors in one 60-second incident window, when CloudWatch retries a delivery, or when the ingest Lambda is under memory pressure.
+Improve the existing Ouija Debugger ingest path so that every qualifying CloudWatch log event has an idempotent persisted effect (one durable record per stable source-event ID) or is explicitly reported as failed/quarantined. Events must not disappear silently when a service produces more than 50 errors in one 60-second incident window, when CloudWatch retries a delivery, or when the ingest Lambda is under memory pressure.
 
 The task will compare two working implementations:
 
