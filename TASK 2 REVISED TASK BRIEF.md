@@ -14,7 +14,7 @@ The task will compare two working implementations:
 1. **Direct, bounded ingestion:** retain the current CloudWatch Logs subscription-to-Lambda path, but decode and process the batch in bounded chunks and persist events with stable source identities.
 2. **Queue-buffered ingestion:** add a small subscription-adapter Lambda and an SQS queue/DLQ between CloudWatch Logs and the persistence worker. The worker uses bounded batches and partial-batch failure reporting.
 
-Both candidates must preserve the current 60-second service grouping and existing API contract while making the full event set recoverable. The incident's 50-event limit may remain as a display/diagnosis preview limit; it must no longer be a data-loss limit. Events beyond the preview must be stored separately and counted.
+Both candidates must preserve the current 60-second service grouping and existing API contract while making the full event set recoverable. The incident's 50-event limit may remain as a display/diagnosis preview limit; it must no longer be a data-loss limit. Events beyond the preview must be stored separately and counted. Store individual event records so a group of long messages/stacks cannot push one incident item beyond DynamoDB's 400 KB item ceiling.
 
 The selected implementation must demonstrate all of the following in the sandbox:
 
@@ -23,6 +23,7 @@ The selected implementation must demonstrate all of the following in the sandbox
 - **Ingest handler p95 duration below 2,000 ms** for the defined controlled workloads.
 - **Non-diagnosis HTTP route p95 latency below 2,000 ms**, preserving the inherited Task 0 guardrail.
 - **Estimated total project spend below $5 per day**, calculated from measured invocation, event, storage, and queue volumes and an explicitly stated daily traffic envelope.
+- The comparison uses a fixed Task 2 planning envelope of **10,000 matching error/warn events per day**, **1 KiB average serialized event size**, **a 100-event burst inside one 60-second window**, and **up to five concurrent producers**. This is a test envelope for cost comparison, not a claim about production traffic; replace it only if the accepted Task 0/1 traffic evidence supplies a different envelope.
 - The evidence must show the selected candidate improves actual event persistence and incident visibility, not merely that a different Lambda memory value was deployed.
 
 CloudWatch source-to-DynamoDB delivery delay must be measured and reported separately from Lambda handler duration and HTTP route latency. Do not describe the 2-second application latency target as a guaranteed CloudWatch subscription delivery time. CloudWatch subscription metrics are published in the AWS/Logs namespace; interpret them at the subscription-filter dimensions and keep forwarding evidence distinct from DynamoDB persistence evidence.
@@ -33,7 +34,7 @@ CloudWatch source-to-DynamoDB delivery delay must be measured and reported separ
 
 ### Specific fault to investigate
 
-The current implementation has a **confirmed silent event-loss defect** in `services/ingest/index.ts`:
+The current implementation has a **confirmed silent event-loss defect** in `services/ingest/index.ts` and a separate item-size failure mode:
 
 - `groupEvents()` creates a group for each service and 60-second window.
 - It appends an event only while `existing.length < MAX_EVENTS_PER_INCIDENT`.
@@ -91,6 +92,7 @@ Another likely mistake is to increase Lambda memory and treat a faster invocatio
 - [Lambda memory configuration](https://docs.aws.amazon.com/lambda/latest/dg/configuration-memory.html)
 - [Lambda with SQS: failure handling and partial batch responses](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-errorhandling.html)
 - [Configuring an SQS event source mapping and DLQ](https://docs.aws.amazon.com/lambda/latest/dg/services-sqs-configure.html)
+- [DynamoDB item-size limits (400 KB) and transaction constraints](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)
 
 ---
 
@@ -129,7 +131,9 @@ Keep the existing direct subscription filter to `ouija-ingest-fn`. Change the im
 6. Update the incident API so `eventCount` reflects the full unique event count, not `incident.events.length`. Add a paginated event-detail read for the full event ledger while preserving the existing summary response.
 7. Use bounded write concurrency and record the actual batch size, attempts, and commit result. The concurrency value is a measured implementation parameter, not an assumed performance improvement.
 
-**Candidate A hypothesis:** Keeping the direct path should have the lowest component count and queue overhead. Streaming and idempotent event writes should remove the known cap-loss and replay-duplication defects, but the candidate may still be vulnerable to burst pressure at the subscription/Lambda boundary.
+**Candidate A implementation detail:** Use Node's `createGunzip()` with an incremental JSON event parser (add and lock a maintained streaming parser dependency rather than calling `gunzipSync()` and `JSON.parse()` on the full payload). The parser should yield one log event at a time into a bounded working buffer. Use the same persistence module for both candidates: for each chunk, issue a DynamoDB `TransactWriteItems` operation containing conditional event-item puts and one incident-summary update that increments the unique-event count. Keep each transaction to at most 25 event puts plus the summary update. If a conditional event put indicates a duplicate, strongly-read the affected keys, remove already-persisted IDs, and retry only unseen events; if a transaction conflict or throttling occurs, use bounded exponential backoff with jitter. This makes the event records and summary count change atomically for each chunk. The first event must create the summary conditionally; a competing creator must re-read and continue against the existing summary.
+
+**Candidate A hypothesis:** Keeping the direct path should have the lowest component count and queue overhead. Streaming and idempotent event writes should remove the known cap-loss, item-size, and replay-duplication defects, but the candidate may still be vulnerable to burst pressure and failed subscription delivery at the direct Lambda boundary.
 
 ### Phase 3 — Implement Candidate B: buffered ingestion with replay and DLQ
 
@@ -138,9 +142,10 @@ Build a separate candidate so it can be measured without contaminating Candidate
 1. Change the CloudWatch subscription destination to a small `ouija-ingest-forwarder-fn`. It validates and streams the subscription payload, then sends bounded event batches to a new SQS standard queue. It must return success only after every batch has been accepted by SQS; a failed send must be surfaced, not logged as success.
 2. Make the existing `ouija-ingest-fn` the SQS consumer. Configure a bounded batch size (start at 10 messages), partial batch failure reporting (`ReportBatchItemFailures`), a source queue redrive policy, and a separate dead-letter queue.
 3. Set the source queue visibility timeout to at least six times the consumer Lambda timeout. Set a documented receive-count threshold (at least five) before moving a repeatedly failing message to the DLQ.
-4. Reuse the same source-event identity, event ledger, incident grouping, API fields, and persistence semantics as Candidate A. SQS is at-least-once; a queue does not remove the need for idempotent writes.
-5. Update `services/simulate/index.ts` so the buffered candidate can be exercised through the same adapter/queue boundary rather than bypassing it with a direct invocation. Keep a direct deterministic fixture path for unit-level handler tests.
-6. Add an operational replay step for DLQ messages and verify that replay does not duplicate event records.
+4. Reuse the same source-event identity, event ledger, incident grouping, and transactional persistence module as Candidate A. Keep each SQS message below a documented safe payload size (for example, 192 KiB), chunk a CloudWatch payload into messages, and check every per-entry `SendMessageBatch` result. If any message send fails, return an error so CloudWatch can retry the original delivery; already accepted chunks may be sent again, so idempotent writes are still mandatory.
+5. Configure the SQS event source mapping with batch size 10, `ReportBatchItemFailures`, and a zero/short batching window. The worker must return each failed SQS `messageId` in `batchItemFailures`; successfully processed messages must not be reported as failed. SQS delivers at least once, so duplicates are expected and must be harmless. Set queue visibility timeout to at least six times the worker Lambda timeout and configure a DLQ redrive threshold of five receives.
+6. Update `services/simulate/index.ts` so the buffered candidate can be exercised through the forwarder/queue boundary rather than bypassing it with a direct invocation. Keep a direct deterministic fixture path for unit-level handler tests.
+7. Add an operational replay step for DLQ messages and verify that replay does not duplicate event records.
 
 **Candidate B hypothesis:** The queue should absorb short bursts and give failed messages a retry/DLQ path after the forwarder accepts them. It adds another Lambda, SQS request cost, queue delay, IAM/configuration, and operational work. It may therefore fail the latency or daily-cost gate even if its recovery evidence is stronger.
 
@@ -150,10 +155,10 @@ Deploy each candidate in an isolated sandbox stack or clearly separated resource
 
 For each candidate:
 
-- Run the **1, 5, 50, 51, and 100 event** cases, duplicate replays, concurrent same-window bursts, and the large-message fixture.
+- Run the **1, 5, 50, 51, and 100 event** cases, duplicate replays, concurrent same-window bursts, a 100-event fixture with long stack fields, and the larger synthetic memory-pressure fixture.
 - Repeat each workload at least **30 times** at 256 MB, 512 MB, and 1,024 MB where that candidate's worker memory is adjustable.
 - Run both a deterministic direct fixture and a real CloudWatch `/victim/break` subscription test.
-- Record p50/p95/max ingest duration, p50/p95 source-to-persistence delay, HTTP route p95, Max Memory Used, Lambda errors/throttles, CloudWatch delivery errors/throttling, DynamoDB write failures, queue age/retries/DLQ depth (Candidate B), and event reconciliation counts.
+- Run at least **30 measured repetitions per candidate and workload** after separate warm-up runs. Record p50/p95/max ingest-handler duration, p50/p95 source-to-persistence delay, p50/p95 `/simulate` or queue-acceptance HTTP latency, Max Memory Used from Lambda REPORT lines, Lambda Errors/Throttles, CloudWatch DeliveryErrors/DeliveryThrottling, DynamoDB transaction cancellations/throttles, queue age/retries/DLQ depth (Candidate B), and event reconciliation counts. Include cold-start samples separately and state whether the 2-second p95 gate is being assessed on all samples or warm-only samples; the gate applies to the agreed acceptance population, not just the fastest warm runs.
 - Calculate the daily cost estimate from the observed request and data volumes using the actual daily traffic envelope. Include Lambda GB-seconds and requests, CloudWatch Logs ingestion/forwarding, DynamoDB writes and storage, plus SQS requests and storage for Candidate B. State the assumed events/day and average payload bytes. Do not use a hard-coded $0 estimate or treat a configured memory size as a cost measurement.
 
 ### Selection rule
@@ -196,7 +201,7 @@ Task 2 starts from the actual Ouija Debugger implementation on the repository's 
 - Existing parser message limit: **2,000 characters**; existing stack truncation: **10,000 characters**.
 - Task 1 source/log contract and test fixtures must remain compatible.
 
-The repository currently contains Task 1 specification/implementation-plan documents, but the reviewed root tree does not contain a distinct accepted Task 1 verification record. Before claiming that Task 2 is authorized by a passed parent task, attach or identify that accepted record. Until then, report the baseline as locally inspected and sandbox-reproducible rather than claiming an inherited acceptance pass.
+The repository contains `TASK 1 IMPLEMENTATION COMPLETE.md`. It claims that 40/40 project tests passed and CDK synthesis succeeded, but it is a completion summary rather than the raw test output, CI run, or measured AWS runtime evidence. Re-run the tests and CDK synthesis at the start of Task 2 and preserve their actual output. Also reconcile one configuration discrepancy before treating the Task 1 note as authoritative: that note claims ingest reserved concurrency is 5, but the current `infra/lib/ouija-stack.ts` source does not set `reservedConcurrentExecutions` on `ouija-ingest-fn`. Record the deployed value from the Lambda console and correct the documentation/source mismatch.
 
 ---
 
