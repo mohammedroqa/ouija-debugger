@@ -1,0 +1,213 @@
+# Task 0 Console Steps - Ouija Debugger Infrastructure
+
+## Phase 1: Infrastructure Setup (Console)
+
+### 1. DynamoDB Table
+1. Go to **DynamoDB Console** → **Create table**
+   - Table name: `ouija-incidents`
+   - Partition key: `incidentId` (string)
+   - Click **Create table**
+   - After creation, go to **Table overview** → **Enable point-in-time recovery** (optional for hackathon)
+
+---
+
+### 2. Lambda Function: ouija-ingest-fn
+1. Go to **Lambda Console** → **Create function**
+   - Author from scratch
+   - Function name: `ouija-ingest-fn`
+   - Runtime: `Node.js 24.x`
+   - Architecture: `x86_64`
+   - Execution role: **Create new role** → Name: `ouija-ingest-fn-role`
+
+2. **Add Inline Policies to Role** (after creation, go to IAM Console):
+   - Role: `ouija-ingest-fn-role`
+   - Add permissions: `AWSLambdaBasicExecutionRole`
+   - Add inline policy for DynamoDB:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:Scan"
+      ],
+      "Resource": "arn:aws:dynamodb:AF-SOUTH-1:YOUR_ACCOUNT_ID:table/ouija-incidents"
+    }
+  ]
+}
+```
+
+3. **Configure Lambda Function**:
+   - Code entry type: **Upload a .zip file** or edit inline
+   - Memory: 512 MB
+   - Timeout: 10 seconds
+   - Runtime: Node.js 24.x
+   - Environment variables:
+     - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+     - `BEDROCK_MODEL_ID` = `us.meta.llama3-2-3b-instruct-v1:0` (or your preferred model)
+
+4. **Upload Code**:
+   - Create `index.js` with the ingest Lambda code
+   - Zip the file: `zip -r ouija-ingest-fn.zip index.js`
+   - Upload to Lambda
+
+---
+
+### 3. Lambda Function: ouija-diagnose-fn
+1. Go to **Lambda Console** → **Create function**
+   - Function name: `ouija-diagnose-fn`
+   - Runtime: `Node.js 24.x`
+   - Architecture: `x86_64`
+   - Execution role: **Create new role** → Name: `ouija-diagnose-fn-role`
+
+2. **Add Inline Policies to Role**:
+   - Role: `ouija-diagnose-fn-role`
+   - Add permissions: `AWSLambdaBasicExecutionRole`
+   - Add permissions for Bedrock (for diagnosis):
+     - `bedrock:InvokeModel`
+   - Add permissions for DynamoDB (read-only):
+     - `dynamodb:GetItem`
+     - `dynamodb:Query`
+     - `dynamodb:Scan`
+
+3. **Configure Lambda Function**:
+   - Memory: 256 MB
+   - Timeout: 30 seconds
+   - Runtime: Node.js 24.x
+   - Environment variables:
+     - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+     - `BEDROCK_MODEL_ID` = `us.meta.llama3-2-3b-instruct-v1:0`
+
+4. **Upload Code**:
+   - Create `index.js` with the diagnose Lambda code
+   - Zip and upload
+
+---
+
+### 4. Lambda Function: ouija-api-fn (API Handler)
+1. Go to **Lambda Console** → **Create function**
+   - Function name: `ouija-api-fn`
+   - Runtime: `Node.js 24.x`
+   - Architecture: `x86_64`
+   - Execution role: **Create new role** → Name: `ouija-api-fn-role`
+
+2. **Add Inline Policies to Role**:
+   - Role: `ouija-api-fn-role`
+   - Add permissions: `AWSLambdaBasicExecutionRole`
+   - Add permissions for Lambda invocations:
+     - `lambda:InvokeFunction`
+   - Add permissions for DynamoDB:
+     - `dynamodb:PutItem`
+     - `dynamodb:Query`
+     - `dynamodb:Scan`
+     - `dynamodb:GetItem`
+
+3. **Configure Lambda Function**:
+   - Memory: 256 MB
+   - Timeout: 10 seconds
+   - Runtime: Node.js 24.x
+   - Environment variables:
+     - `DYNAMODB_TABLE_NAME` = `ouija-incidents`
+     - `INGEST_FUNCTION_NAME` = `ouija-ingest-fn`
+     - `DIAGNOSE_FUNCTION_NAME` = `ouija-diagnose-fn`
+
+4. **Upload Code**:
+   - Create `index.js` with the API handler code
+   - Zip and upload
+
+---
+
+### 5. API Gateway HTTP API
+1. Go to **API Gateway Console** → **Create API**
+   - API type: **HTTP API**
+   - Name: `ouija-api-http`
+   - Click **Create**
+
+2. **Create Route**:
+   - Click **Routes** → **Create route**
+   - Route path: `/{proxy+}`
+   - Integration: **Lambda function**
+   - Lambda function: `ouija-api-fn`
+   - Auto-resolve integration
+   - Click **Create**
+
+3. **Deploy API**:
+   - Click **Stages** → **Deploy**
+   - Stage name: `prod`
+   - Click **Deploy**
+
+4. **Note the API URL** (e.g., `https://xxx.execute-api.af-south-1.amazonaws.com`)
+
+---
+
+## Phase 2: CloudWatch Integration
+
+### 6. CloudWatch Log Group for API
+1. Go to **CloudWatch Console** → **Log groups**
+2. **Create log group**: `/aws/lambda/ouija-api-fn`
+
+### 7. CloudWatch Log Group for Ingest
+1. **Create log group**: `/aws/lambda/ouija-ingest-fn`
+
+### 8. CloudWatch Log Group for Diagnose
+1. **Create log group**: `/aws/lambda/ouija-diagnose-fn`
+
+---
+
+## Phase 3: IAM Roles and Permissions
+
+### 9. IAM Role for API Gateway to Lambda
+1. Go to **IAM Console** → **Roles** → **Create role**
+   - Trusted entity: **API Gateway**
+   - Use case: **API Gateway**
+   - Click **Next**
+
+2. **Add Permissions**:
+   - `AWSLambdaInvokeFunction`
+
+3. **Name the role**: `ouija-apigw-invoke-role`
+
+4. **Attach to API Gateway**:
+   - Go to **API Gateway Console**
+   - Select your API → **Integrations**
+   - Select the Lambda integration → **Edit**
+   - Execution role: Select `ouija-apigw-invoke-role`
+
+---
+
+## Phase 4: Testing
+
+### 10. Test the Setup
+1. **Test API Endpoint**:
+   - Use the API URL from Step 5
+   - Test with: `curl https://xxx.execute-api.af-south-1.amazonaws.com/hello`
+
+2. **Test Lambda Functions**:
+   - Go to each Lambda function → **Test** tab
+   - Create test events and verify execution
+
+3. **Verify CloudWatch Logs**:
+   - Go to CloudWatch Console → Log groups
+   - Check logs for each Lambda function
+
+---
+
+## Estimated Cost
+- **DynamoDB**: On-demand, ~$2.50/month for light usage
+- **Lambda**: ~$2.00/month for 1M requests
+- **API Gateway**: ~$0.50/month
+- **CloudWatch Logs**: Free tier covers 5GB/month
+- **Total**: Well under $5/day cap
+
+---
+
+## Security Notes
+- Never hardcode secrets in Lambda environment variables
+- Use AWS Secrets Manager or SSM Parameter Store for production
+- Enable CloudWatch Logs for all Lambda functions
+- Set appropriate timeout and memory limits
+- Use least privilege IAM policies (no `*` actions/resources)
