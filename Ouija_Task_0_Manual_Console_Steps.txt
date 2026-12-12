@@ -1,0 +1,393 @@
+# Ouija Task 0 Manual Console Steps
+# Ingestion Failure Handling - Baseline, Candidates A & B, Decision
+
+## Overview
+This document provides step-by-step manual console instructions to implement Task 0 (ingestion failure handling) for the Ouija Debugger project.
+
+**Region**: af-south-1
+**Primary Goal**: Prevent silent event loss when DynamoDB writes fail in the ingestion pipeline
+
+---
+
+## Phase 1: Baseline - Reproduce Silent-Loss Failure
+
+### Step 1.1: Temporarily Remove DynamoDB Permissions
+1. Go to **IAM Console** → **Roles** → Search for `ouija-ingest-fn-role`
+2. Click on the role name
+3. Under **Permissions policies**, click on the inline policy (or attach a policy to remove permissions)
+4. **Edit the policy** to remove or deny these actions:
+   - `dynamodb:PutItem`
+   - `dynamodb:Query`
+   - `dynamodb:Scan`
+
+### Step 1.2: Send 10,000 Identifiable Test Events
+1. Get the API URL from previous deployment (or deploy Task 0 first)
+   - Example: `https://abc123.execute-api.af-south-1.amazonaws.com`
+
+2. **Create a test script** to send 10,000 identifiable events:
+   ```bash
+   # Save this as send-test-events.sh
+   API_URL="https://YOUR_API.execute-api.af-south-1.amazonaws.com"
+   for i in $(seq 1 10000); do
+     curl -s -X POST "${API_URL}/simulate" \
+       -H "Content-Type: application/json" \
+       -d "{\"eventId\": \"event-${i}\", \"service\": \"test-service\", \"errorType\": \"database\"}" &
+   done
+   wait
+   echo "Sent 10,000 test events"
+   ```
+
+3. **Run the script**:
+   ```bash
+   chmod +x send-test-events.sh
+   ./send-test-events.sh
+   ```
+
+### Step 1.3: Verify Baseline Behavior
+1. Go to **Lambda Console** → **Functions** → `ouija-ingest-fn`
+2. Click **Monitor** tab → **View logs in CloudWatch**
+3. In **CloudWatch Logs Console**, open log group: `/aws/lambda/ouija-ingest-fn`
+4. **Search for errors**:
+   - Filter pattern: `ERROR`
+   - Look for: "AccessDenied", "Unauthorized", or DynamoDB permission errors
+
+### Step 1.4: Count Events - Sent vs. Persisted vs. Missing
+1. Go to **DynamoDB Console** → **Tables** → `ouija-incidents`
+2. Click **Items** tab
+3. **Count items**: Note the number of items in the table
+4. Calculate: `Missing = 10,000 - Persisted`
+
+### Step 1.5: Document Baseline Metrics
+Record in your notebook:
+- Normal-path latency (before failure): ______ ms
+- Events sent: 10,000
+- Events persisted: ______
+- Events missing: ______
+- Operational alert exists: Yes/No (should be No - this proves the silent loss)
+- Error logs found: Yes/No
+
+---
+
+## Phase 2: Candidate A - SQS DLQ Recovery
+
+### Step 2.1: Modify Ingest Lambda Code
+1. Go to **Lambda Console** → **Functions** → `ouija-ingest-fn`
+2. Click **Code** tab
+3. **Replace the handler code** to surface persistence failures:
+
+```javascript
+// Update the error handling section:
+} catch (error) {
+  console.error('DynamoDB persistence failed:', error.message);
+  
+  // Check if this is a retry exhaustion
+  if (retryCount >= MAX_RETRIES) {
+    console.error('Max retries exhausted - failure will propagate as Lambda error');
+    // DON'T return success here - let the error propagate
+    throw new Error(`DynamoDB persistence failed after ${MAX_RETRIES} retries: ${error.message}`);
+  }
+  
+  // Otherwise retry
+  return await tryPersist(event, retryCount + 1);
+}
+```
+
+4. Click **Deploy**
+
+### Step 2.2: Configure Lambda Asynchronous Retry Settings
+1. Go to **Lambda Console** → `ouija-ingest-fn` → **Configuration** tab
+2. Scroll down to **Concurrency** section
+3. Click **Async invocation** → **Configure**
+4. Set:
+   - **Maximum event age**: 14400 seconds (4 hours)
+   - **Maximum retry attempts**: 2 (match in-handler retries)
+5. Click **Save**
+
+### Step 2.3: Configure Destination for Failed Invocations
+1. Still in **Async invocation** settings
+2. Under **On failure** → **Destination** → **Configure**
+3. Click **Create destination**
+4. **Create new SQS queue**:
+   - Queue name: `ouija-ingest-dlq`
+   - Queue type: Standard
+   - Message retention period: 345600 seconds (4 days)
+   - Visibility timeout: 300 seconds
+   - Click **Create queue**
+5. Select the newly created `ouija-ingest-dlq` queue
+6. Click **Save**
+
+### Step 2.4: Test Failure Scenario with DLQ
+1. **Remove DynamoDB permissions** again (as in Step 1.1)
+2. **Send another 10,000 events** (as in Step 1.2)
+3. Wait for processing (can take a few minutes)
+
+### Step 2.5: Verify DLQ Received Failed Events
+1. Go to **SQS Console** → **Queues** → `ouija-ingest-dlq`
+2. Click **Send and receive messages**
+3. Click **Receive messages**
+4. **Verify messages are present** in the queue
+
+### Step 2.6: Restore DynamoDB Permissions
+1. Go to **IAM Console** → **Roles** → `ouija-ingest-fn-role`
+2. **Restore the permissions** removed in Step 1.1
+
+### Step 2.7: Test Replay from DLQ
+1. Go to **SQS Console** → `ouija-ingest-dlq`
+2. Click **Send and receive messages**
+3. **Send each message back to Lambda**:
+   - Click **Actions** → **Send message to Lambda function**
+   - Select `ouija-ingest-fn`
+   - Click **Send**
+4. **Verify replay succeeded**:
+   - Go to **DynamoDB Console** → `ouija-incidents` table
+   - Count items - should now be close to 10,000
+   - Check for duplicates by querying on `incidentId`
+
+### Step 2.8: Document Candidate A Metrics
+Record:
+- Events in DLQ: ______
+- Events replayed: ______
+- Events after replay: ______
+- Duplicates found: Yes/No
+- Recovery time: ______ minutes
+- Operational effort: Automated (no manual intervention needed)
+
+---
+
+## Phase 3: Candidate B - CloudWatch Monitoring
+
+### Step 3.1: Modify Ingest Lambda Code (Alternative Version)
+1. Go to **Lambda Console** → **Functions** → `ouija-ingest-fn`
+2. Click **Code** tab
+3. **Update code to emit custom metric**:
+
+```javascript
+// Add imports at top:
+const { CloudWatchClient, PutMetricDataCommand } = require("@aws-sdk/client-cloudwatch");
+const cloudwatchClient = new CloudWatchClient({});
+
+// In the error handling section, before throwing:
+if (retryCount >= MAX_RETRIES) {
+  // Emit custom metric
+  try {
+    await cloudwatchClient.send(new PutMetricDataCommand({
+      Namespace: 'Ouija/Ingestion',
+      MetricData: [{
+        MetricName: 'PersistenceRetryExhausted',
+        Dimensions: [{ Name: 'FunctionName', Value: 'ouija-ingest-fn' }],
+        Value: 1,
+        Unit: 'Count'
+      }]
+    }));
+    console.log('Custom metric emitted: PersistenceRetryExhausted');
+  } catch (metricError) {
+    console.error('Failed to emit metric:', metricError.message);
+  }
+  
+  throw new Error(`Persistence retries exhausted after ${MAX_RETRIES} attempts`);
+}
+```
+
+4. Click **Deploy**
+
+### Step 3.2: Create CloudWatch Alarm
+1. Go to **CloudWatch Console** → **Alarms** → **Create alarm**
+2. **Select metric**:
+   - **All metrics** → **Custom namespaces** → `Ouija/Ingestion`
+   - Select metric: `PersistenceRetryExhausted`
+3. **Configure alarm**:
+   - **Threshold type**: Static
+   - **Condition**: Greater than or equal to
+   - **Threshold**: 1
+   - **Period**: 60 seconds (1 minute)
+   - **Evaluation period**: 1/1
+4. Click **Next**
+
+### Step 3.3: Configure Alarm Actions
+1. **Add notification**:
+   - **State trigger**: In alarm
+   - **Select notification**: Create new topic
+2. **Create SNS topic**:
+   - Topic name: `ouija-ingestion-alerts`
+   - Topic display name: `Ouija Ingestion Alerts`
+   - Click **Create topic**
+3. **Create subscription**:
+   - Protocol: Email
+   - Endpoint: your-email@example.com
+   - Click **Create subscription**
+4. Back in alarm creation, select the SNS topic
+5. Click **Next**
+
+### Step 3.4: Name and Create Alarm
+1. **Alarm name**: `ouija-ingest-failure-alarm`
+2. **Alarm description**: `Alerts when DynamoDB persistence retries exhausted`
+3. Click **Create alarm**
+
+### Step 3.5: Test Alarm and Notification
+1. **Remove DynamoDB permissions** again
+2. **Send test events** (can be fewer, like 100):
+   ```bash
+   for i in $(seq 1 100); do
+     curl -s -X POST "${API_URL}/simulate" \
+       -H "Content-Type: application/json" \
+       -d "{\"eventId\": \"test-${i}\", \"service\": \"test-service\", \"errorType\": \"database\"}"
+   done
+   ```
+3. **Wait 2-3 minutes** for alarm evaluation
+4. **Check alarm status** in CloudWatch Console → **Alarms**
+5. **Check email** for SNS notification
+
+### Step 3.6: Manual Recovery Process
+1. When alarm triggers, operator must:
+   - Access CloudWatch Logs → `/aws/lambda/ouija-ingest-fn`
+   - Find the source log events (retained from original CloudWatch subscription)
+   - Manually re-process events using a recovery script
+
+2. **Create recovery script**:
+   ```bash
+   # recovery-script.sh
+   # Extract event IDs from CloudWatch Logs that failed to persist
+   # Re-send to simulate endpoint or Lambda directly
+   ```
+
+3. **Execute recovery** and verify all events are persisted
+
+### Step 3.7: Document Candidate B Metrics
+Record:
+- Alarm triggered: Yes/No
+- SNS notification received: Yes/No
+- Time to alert: ______ minutes
+- Events manually recovered: ______
+- Duplicates after recovery: Yes/No
+- Recovery time (manual): ______ minutes
+- Operational effort: Manual intervention required
+
+---
+
+## Phase 4: Decision - Compare Results
+
+### Step 4.1: Compare Event Integrity
+
+| Metric | Candidate A (DLQ) | Candidate B (Alarm) | Requirement |
+|--------|-------------------|---------------------|-------------|
+| Events persisted | ______ | ______ | 10,000 |
+| Missing events | ______ | ______ | 0 |
+| Duplicates | ______ | ______ | 0 |
+| Correct incident grouping | ______ | ______ | Yes |
+
+### Step 4.2: Compare Latency
+
+| Metric | Value | Requirement |
+|--------|-------|-------------|
+| Normal-path latency (healthy) | ______ ms | < 2,000 ms |
+| Recovery time (Candidate A) | ______ min | N/A |
+| Recovery time (Candidate B) | ______ min | N/A |
+
+**How to measure latency**:
+1. Send 100 test events without any failure
+2. Measure time from event generation to DynamoDB persistence
+3. Use CloudWatch Logs timestamps: `(event timestamp - first log entry timestamp)`
+
+### Step 4.3: Calculate Estimated Daily Cost
+
+**Lambda Costs**:
+- Current usage: ______ invocations/month
+- Estimated monthly: $0.20 per 1M invocations
+- Monthly cost: $______
+
+**SQS Costs (Candidate A only)**:
+- Queue: `ouija-ingest-dlq`
+- Estimated requests/month: ______
+- Cost: $0.40 per 1M requests = $______
+
+**CloudWatch Costs (Candidate B only)**:
+- Alarm: $0.50/month
+- Custom metric: $0.30 per metric/month
+- Total: $______
+
+**DynamoDB Costs**:
+- Table: `ouija-incidents`
+- Estimated: $2.50/month (on-demand, light usage)
+
+**Total Estimated Monthly Cost**:
+- Candidate A: $______ (Lambda + SQS + DynamoDB)
+- Candidate B: $______ (Lambda + CloudWatch + DynamoDB)
+- Per-day equivalent: A = $______/day, B = $______/day
+- Requirement: ≤ $5/day
+
+### Step 4.4: Decision Matrix
+
+| Criteria | Candidate A | Candidate B | Pass? |
+|----------|-------------|-------------|-------|
+| Zero event loss | Yes/No | Yes/No | Must pass |
+| Latency < 2000ms | Yes/No | Yes/No | Must pass |
+| Cost ≤ $5/day | Yes/No | Yes/No | Must pass |
+| Automated recovery | Yes | No | Required |
+| Operational effort | Low | High | Required |
+
+### Step 4.5: Final Recommendation
+
+**Choose Candidate A (SQS DLQ) if**:
+- Both candidates meet all acceptance criteria
+- Automated recovery is preferred
+- Lower operational overhead is needed
+
+**Choose Candidate B (CloudWatch) if**:
+- Manual intervention acceptable
+- Cost is primary concern
+- Simpler infrastructure preferred
+
+**Document remaining risks** for the chosen approach.
+
+---
+
+## Quick Reference Commands
+
+```bash
+# Test event sending
+API_URL="https://YOUR_API.execute-api.af-south-1.amazonaws.com"
+curl -X POST "${API_URL}/hello"
+
+# Check Lambda logs
+aws logs filter-log-events \
+  --log-group-name "/aws/lambda/ouija-ingest-fn" \
+  --filter-pattern "ERROR"
+
+# Check DynamoDB items
+aws dynamodb scan \
+  --table-name ouija-incidents \
+  --projection-expression "incidentId"
+
+# Check SQS messages
+aws sqs receive-message \
+  --queue-url https://sqs.af-south-1.amazonaws.com/YOUR_ACCOUNT_ID/ouija-ingest-dlq
+
+# Check CloudWatch alarm
+aws cloudwatch describe-alarms \
+  --alarm-names "ouija-ingest-failure-alarm"
+```
+
+---
+
+## Key Files to Modify
+
+| File | Purpose | Change Required |
+|------|---------|-----------------|
+| `services/ingest/index.ts` | Lambda handler | Add failure propagation or metric emission |
+| `services/ingest/ingest.test.ts` | Tests | Add failure scenario tests |
+
+---
+
+## Deliverables to Create
+
+- `deliverables/final output 1.json` - Final metrics
+- `deliverables/input/input 1.json` - Guardrails
+- `deliverables/input/input 2.json` - cdk.json
+- `deliverables/input/input 3.json` - GitHub workflow
+- `deliverables/Task 1 Commands.txt` - Testing commands
+- `deliverables/fault-analysis.md` - Analysis of two approaches
+- `deliverables/Deliverables.zip` - All deliverables zipped
+
+---
+
+**Remember**: The choice isn't just about which mechanism works - it's about which meets ALL acceptance criteria with the strongest evidence. Candidate A proves automated recovery; Candidate B proves detection. Neither is sufficient alone without the final event-level reconciliation.
