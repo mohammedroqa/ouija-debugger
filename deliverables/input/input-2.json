@@ -1,0 +1,19 @@
+{
+  "stackName": "OuijaStack",
+  "region": "af-south-1",
+  "apiUrl": "https://xujjres2fg.execute-api.af-south-1.amazonaws.com",
+  "lambdaConfigurations": {
+    "ouija-ingest-fn": {
+      "runtime": "nodejs24.x",
+      "memorySize": 512,
+      "timeout": 10,
+      "reservedConcurrentExecutions": 5
+    }
+  },
+  "dynamodbTable": {
+    "tableName": "ouija-incidents",
+    "billingMode": "PAY_PER_REQUEST",
+    "pk": "pk",
+    "sk": "sk"
+  }
+}

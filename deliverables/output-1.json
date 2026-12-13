@@ -1,0 +1,29 @@
+{
+  "project": "ouija-debugger",
+  "task": "Task 0",
+  "description": "Setup and Automated Delivery - Baseline Infrastructure, GitHub Actions, CDK Deployment",
+  "timestamp": "2026-12-13T19:38:17Z",
+  "runId": "task-0-run-01",
+  "status": "completed",
+  "phases": {
+    "phase0-baseline-audit": {"status": "completed", "description": "Audited repo structure, CDK config, and locked guardrails"},
+    "phase1-cdk-scaffolding": {"status": "completed", "description": "Standardized CDK stack definitions with nodejs24.x runtime"},
+    "phase2-oidc-github-actions": {"status": "completed", "description": "Implemented OIDC authentication and GitHub Actions workflow"},
+    "phase3-pipeline-verification": {"status": "completed", "description": "Deployed OuijaStack and smoke tested API endpoints"},
+    "phase4-deliverable-packaging": {"status": "completed", "description": "Packaged verification evidence"}
+  },
+  "infrastructure": {"stackName": "OuijaStack", "region": "af-south-1", "accountId": "321604617694", "apiUrl": "https://xujjres2fg.execute-api.af-south-1.amazonaws.com", "dynamodbTable": "ouija-incidents"},
+  "lambdaConfigurations": {
+    "ouija-hello-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 5},
+    "ouija-victim-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
+    "ouija-ingest-fn": {"runtime": "nodejs24.x", "memorySize": 512, "timeout": 10, "reservedConcurrentExecutions": null},
+    "ouija-api-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
+    "ouija-diagnose-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
+    "ouija-simulate-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 15}
+  },
+  "metrics": {"helloRouteLatencyMs": 13458, "estimatedDailySpendUsd": 0.00, "withinDailyCap": true, "passedLowestSettingCriteria": false, "diagnosisConfidence": null},
+  "guardrailExceptions": {"ingestReservedConcurrency": "Temporarily waived: account concurrency is 10; AWS requires 10 unreserved executions. Restore the required limit of 5 after the quota increase."},
+  "artifacts": {"cdkStack": "OuijaStack", "apiUrl": "https://xujjres2fg.execute-api.af-south-1.amazonaws.com", "deliverablesZip": "Deliverables.zip", "incidentCount": 0, "diagnosedCount": 0, "executableScript": "./generate-task0.sh"},
+  "guardrails": {"errors": 0, "maxLatencyMsNonDiagnosis": 2000, "maxLatencyMsDiagnosis": 5000, "estimatedDailySpendUsd": 0.00, "withinDailyCap": true, "minDiagnosisConfidence": 0.8},
+  "commands": {"awsRegionCheck": "aws sts get-caller-identity --region af-south-1", "npmCi": "npm ci", "npmTest": "npm test", "npmSynth": "npm run synth", "npmDeploy": "npm run deploy", "apiTest": "curl \"https://xujjres2fg.execute-api.af-south-1.amazonaws.com/hello\"", "smokeTest": "curl -X POST \"https://xujjres2fg.execute-api.af-south-1.amazonaws.com/victim/break\""}
+}
