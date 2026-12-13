@@ -56,6 +56,14 @@ if [[ -f .github/workflows/main.yml ]] && grep -q 'us-east-1' .github/workflows/
   printf 'WARNING: .github/workflows/main.yml contains us-east-1 while this run targets %s. Review the workflow before using GitHub Actions.\n' "$REGION"
 fi
 
+narrate "I check the Lambda account concurrency quota before deploying the ingest reservation. AWS requires an unreserved buffer; when the account has fewer than 15 executions, I use the existing CDK low-quota fallback and report that choice."
+ACCOUNT_CONCURRENCY="$(aws lambda get-account-settings --region "$REGION" --query 'AccountLimit.ConcurrentExecutions' --output text)"
+CDK_CONTEXT_ARGS=()
+if [[ "$ACCOUNT_CONCURRENCY" -lt 15 ]]; then
+  CDK_CONTEXT_ARGS=(--context disableIngestReservedConcurrency=true)
+  printf 'WARNING: Account concurrency is %s. Deploying without ingest reserved concurrency; restore the required reservation of five after increasing the quota.\n' "$ACCOUNT_CONCURRENCY"
+fi
+
 printf '\n==========================================\n'
 printf 'Ouija Debugger - Task 0 Setup and Deploy\n'
 printf '==========================================\n'
@@ -69,11 +77,11 @@ npm run build --workspaces --if-present
 narrate "I run the repository test suite before deployment. If a test fails, fail-fast behaviour stops the script before it changes the deployed stack."
 npm test
 
-narrate "I ask the infrastructure workspace to synthesize the OuijaStack CloudFormation template. This checks the CDK application and produces the deployment template locally before AWS resources are changed."
-npm run synth -w infra
+narrate "I ask the infrastructure workspace to synthesize the OuijaStack CloudFormation template using the same CDK context selected for deployment. This checks the CDK application and produces the deployment template locally before AWS resources are changed."
+npm run synth -w infra -- "${CDK_CONTEXT_ARGS[@]}"
 
-narrate "I deploy the OuijaStack from the infrastructure workspace to the account and Region verified above. CDK applies the resource definitions from the repository; this step does not configure the Task 0 DLQ or CloudWatch recovery candidates, which are handled in the later phases."
-npm run deploy -w infra
+narrate "I deploy OuijaStack without an interactive approval prompt because this script runs in a noninteractive terminal. The user-requested deployment includes its IAM roles and policies; CDK applies them in the account and Region verified above."
+npm run deploy -w infra -- --require-approval never "${CDK_CONTEXT_ARGS[@]}"
 
 narrate "I query CloudFormation in the selected Region and read the ApiUrl output from the deployed stack. I use the URL returned by AWS rather than guessing or manually constructing the endpoint."
 API_URL="$(aws cloudformation describe-stacks \
