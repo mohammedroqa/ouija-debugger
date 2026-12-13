@@ -127,6 +127,14 @@ echo "  - AWS credentials OK"
 export CDK_DEFAULT_ACCOUNT="$(aws sts get-caller-identity --query Account --output text --region "$REGION")"
 echo "Deploying to account $CDK_DEFAULT_ACCOUNT in region $REGION"
 
+# Temporary low-quota fallback: Lambda requires 10 unreserved executions in this account.
+ACCOUNT_CONCURRENCY=$(aws lambda get-account-settings --region "$REGION" --query 'AccountLimit.ConcurrentExecutions' --output text) || exit 1
+DISABLE_INGEST_RESERVATION=false
+if [ "$ACCOUNT_CONCURRENCY" -lt 15 ]; then
+  DISABLE_INGEST_RESERVATION=true
+  echo "WARNING: Account concurrency is $ACCOUNT_CONCURRENCY; deploying without ingest reserved concurrency."
+fi
+
 # Validate GitHub Actions workflow Region setting
 if grep -q 'AWS_REGION=us-east-1' .github/workflows/main.yml 2>/dev/null; then
   echo "WARNING: .github/workflows/main.yml has AWS_REGION=us-east-1 - update to af-south-1"
@@ -137,8 +145,12 @@ echo "=== Building and Deploying ==="
 npm ci || exit 1
 npm run build --workspaces --if-present || exit 1
 npm test || exit 1
-npm run synth || exit 1
-npm run deploy || exit 1
+CDK_CONTEXT_ARGS=()
+if [ "$DISABLE_INGEST_RESERVATION" = true ]; then
+  CDK_CONTEXT_ARGS=(--context disableIngestReservedConcurrency=true)
+fi
+npm run synth -w infra -- "${CDK_CONTEXT_ARGS[@]}" || exit 1
+npm run deploy -w infra -- "${CDK_CONTEXT_ARGS[@]}" || exit 1
 
 API_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue | [0]" --output text) || exit 1
 API_URL="${API_URL%/}"
@@ -171,11 +183,26 @@ echo "  - maxLatencyMsNonDiagnosis: $MAX_LATENCY_NON ms"
 echo "  - maxLatencyMsDiagnosis: $MAX_LATENCY_DIA ms"
 echo "  - minDiagnosisConfidence: $MIN_CONF"
 
-MAX_RETRIES=$(aws lambda get-function-configuration --function-name "ouija-ingest-fn" --region "$REGION" --query "ReservedConcurrentExecutions" --output text 2>/dev/null || echo "0")
-echo "  - Reserved concurrency for ouija-ingest-fn: $MAX_RETRIES (required: 5)"
+RESERVED_CONCURRENCY=$(aws lambda get-function-configuration --function-name "ouija-ingest-fn" --region "$REGION" --query "ReservedConcurrentExecutions" --output text) || exit 1
+if [ "$RESERVED_CONCURRENCY" = "None" ]; then
+  RESERVED_CONCURRENCY_JSON=null
+else
+  RESERVED_CONCURRENCY_JSON="$RESERVED_CONCURRENCY"
+fi
+echo "  - Reserved concurrency for ouija-ingest-fn: $RESERVED_CONCURRENCY (required: 5)"
 
-if [ "$MAX_RETRIES" -lt 5 ]; then
-  echo "  WARNING: Reserved concurrency below recommended (5)"
+if [ "$DISABLE_INGEST_RESERVATION" = true ]; then
+  if [ "$RESERVED_CONCURRENCY" != "None" ]; then
+    echo "  ERROR: Expected no reservation while the low-quota fallback is active" >&2
+    exit 1
+  fi
+  RESERVED_CONCURRENCY_WAIVER="Temporarily waived: account concurrency is $ACCOUNT_CONCURRENCY; AWS requires 10 unreserved executions. Restore the required limit of 5 after the quota increase."
+  echo "  WARNING: $RESERVED_CONCURRENCY_WAIVER"
+elif ! [[ "$RESERVED_CONCURRENCY" =~ ^[0-9]+$ ]] || [ "$RESERVED_CONCURRENCY" -lt 5 ]; then
+  echo "  ERROR: Reserved concurrency must be at least 5" >&2
+  exit 1
+else
+  RESERVED_CONCURRENCY_WAIVER=null
 fi
 echo ""
 
@@ -223,12 +250,13 @@ cat > deliverables/output-1.json << EOF
   "lambdaConfigurations": {
     "ouija-hello-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 5},
     "ouija-victim-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
-    "ouija-ingest-fn": {"runtime": "nodejs24.x", "memorySize": 512, "timeout": 10, "reservedConcurrentExecutions": 5},
+    "ouija-ingest-fn": {"runtime": "nodejs24.x", "memorySize": 512, "timeout": 10, "reservedConcurrentExecutions": $RESERVED_CONCURRENCY_JSON},
     "ouija-api-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
     "ouija-diagnose-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 10},
     "ouija-simulate-fn": {"runtime": "nodejs24.x", "memorySize": 256, "timeout": 15}
   },
-  "metrics": {"helloRouteLatencyMs": $HELLO_LATENCY_MS, "estimatedDailySpendUsd": 0.00, "withinDailyCap": true, "passedLowestSettingCriteria": true, "diagnosisConfidence": null},
+  "metrics": {"helloRouteLatencyMs": $HELLO_LATENCY_MS, "estimatedDailySpendUsd": 0.00, "withinDailyCap": true, "passedLowestSettingCriteria": $([ "$DISABLE_INGEST_RESERVATION" = true ] && echo false || echo true), "diagnosisConfidence": null},
+  "guardrailExceptions": {"ingestReservedConcurrency": $(if [ "$RESERVED_CONCURRENCY_WAIVER" = null ]; then echo null; else jq -n --arg reason "$RESERVED_CONCURRENCY_WAIVER" '$reason'; fi)},
   "artifacts": {"cdkStack": "OuijaStack", "apiUrl": "$API_URL", "deliverablesZip": "Deliverables.zip", "incidentCount": 0, "diagnosedCount": 0, "executableScript": "./generate-task0.sh"},
   "guardrails": {"errors": 0, "maxLatencyMsNonDiagnosis": $MAX_LATENCY_NON, "maxLatencyMsDiagnosis": $MAX_LATENCY_DIA, "estimatedDailySpendUsd": 0.00, "withinDailyCap": true, "minDiagnosisConfidence": $MIN_CONF},
   "commands": {"awsRegionCheck": "aws sts get-caller-identity --region af-south-1", "npmCi": "npm ci", "npmTest": "npm test", "npmSynth": "npm run synth", "npmDeploy": "npm run deploy", "apiTest": "curl \"$API_URL/hello\"", "smokeTest": "curl -X POST \"$API_URL/victim/break\""}

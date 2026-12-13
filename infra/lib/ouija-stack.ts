@@ -61,6 +61,11 @@ export class OuijaStack extends cdk.Stack {
     });
 
     // ==================== INGEST FUNCTION ====================
+    // Temporarily allow deployment below the account's 10-execution unreserved buffer.
+    // Remove this context flag once the account concurrency quota is increased.
+    const disableIngestReservedConcurrency = ['true', true].includes(
+      this.node.tryGetContext('disableIngestReservedConcurrency'),
+    );
     const ingest = new lambda.Function(this, 'IngestFn', {
       functionName: 'ouija-ingest-fn',
       runtime: lambda.Runtime.NODEJS_24_X,
@@ -76,6 +81,10 @@ export class OuijaStack extends cdk.Stack {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
     });
+    if (!disableIngestReservedConcurrency) {
+      const ingestResource = ingest.node.defaultChild as lambda.CfnFunction;
+      ingestResource.reservedConcurrentExecutions = 5;
+    }
     incidentsTable.grantWriteData(ingest);
 
     // ==================== DIAGNOSE FUNCTION ====================
