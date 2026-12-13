@@ -135,6 +135,7 @@ fi
 echo ""
 echo "=== Building and Deploying ==="
 npm ci || exit 1
+npm run build --workspaces --if-present || exit 1
 npm test || exit 1
 npm run synth || exit 1
 npm run deploy || exit 1
