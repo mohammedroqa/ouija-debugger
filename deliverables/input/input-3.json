@@ -1,8 +1,0 @@
-{
-  "testEvents": {"totalEvents": 10000, "eventsPerGroup": 40, "serviceNames": 250, "runLabels": ["task0-baseline", "task0-a", "task0-b"]},
-  "recoveryCandidates": {
-    "candidateA": {"method": "SQS Dead Letter Queue", "queueName": "ouija-ingest-dlq", "retention": "4 days"},
-    "candidateB": {"method": "CloudWatch Alarm + SNS", "metricName": "PersistenceRetryExhausted", "namespace": "Ouija/Ingestion"}
-  },
-  "scripts": {"publisher": "/Users/mroqa/Documents/ouija-debugger/scripts/publish_task0_events.py", "reconciliation": "Appendix A", "replay": "Appendix B", "manualRecovery": "Appendix C"}
-}
