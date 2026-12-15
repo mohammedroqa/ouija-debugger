@@ -9,8 +9,6 @@ ASSUMPTIONS = {
     'region': 'af-south-1', 'productionEventsPerDay': 1_000_000,
     'eventSizeBytes': 512, 'eventsPerSubscriptionBatch': 500,
     'eventsPerIncidentGroup': 40, 'lambdaMemoryGB': Decimal('0.5'),
-    'measuredLambdaDurationMs': Decimal('333.48'),
-    'measuredLambdaDurationSource': 'latency-lambda-duration.json: 2026-12-14T16:57:00-08:00 Average, warm 100-event healthy sample',
     'consistentReadRRUPerIncident': 1, 'writeWRUPerIncident': 40,
     'sqsRequestsPerRetainedPayload': 3, 'estimatedFailureDaysPerMonth': 1,
     'snsNotificationsPerFailureDay': 2,
@@ -55,6 +53,16 @@ rates = {
 }
 
 n = Decimal(ASSUMPTIONS['productionEventsPerDay'])
+duration_data = json.loads((ROOT / 'latency-lambda-duration.json').read_text())
+duration_points = sorted(duration_data.get('Datapoints', []), key=lambda point: point['Timestamp'])
+if len(duration_points) != 1 or not 0 < duration_points[0]['Average'] < 2000:
+    raise ValueError('Expected exactly one valid measured Lambda Duration Average datapoint')
+duration_point = duration_points[0]
+ASSUMPTIONS['measuredLambdaDurationMs'] = Decimal(str(duration_point['Average']))
+ASSUMPTIONS['measuredLambdaDurationSource'] = (
+    f"latency-lambda-duration.json: {duration_point['Timestamp']} Average, "
+    '100-event healthy Candidate B sample'
+)
 invocations = n / Decimal(ASSUMPTIONS['eventsPerSubscriptionBatch'])
 groups = n / Decimal(ASSUMPTIONS['eventsPerIncidentGroup'])
 log_gb = n * Decimal(ASSUMPTIONS['eventSizeBytes']) / Decimal(1024**3)

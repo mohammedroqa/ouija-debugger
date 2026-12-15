@@ -125,7 +125,29 @@ for attempt in {1..12}; do
   aws cloudwatch describe-alarms --alarm-names "$ALARM_NAME" --output json > "$EVIDENCE_DIR/alarm-after-failure.json"
   state=$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["MetricAlarms"][0]["StateValue"])' "$EVIDENCE_DIR/alarm-after-failure.json")
   printf 'Metric sum=%s; alarm state=%s\n' "$metric_sum" "$state"
-  [[ "$metric_sum" != 0* && "$state" == ALARM ]] && break
+  if [[ "$metric_sum" != 0* && "$state" == ALARM ]]; then
+    break
+  fi
+  # A 60-second alarm can return to OK before retries finish. Accept only a
+  # timestamped OK-to-ALARM transition during this candidate's measured window.
+  if [[ "$metric_sum" != 0* ]]; then
+    aws cloudwatch describe-alarm-history --alarm-name "$ALARM_NAME" \
+      --history-item-type StateUpdate --start-date "$START_EPOCH" \
+      --end-date "$END_EPOCH" --output json > "$EVIDENCE_DIR/alarm-history.json"
+    if "$PYTHON" - "$EVIDENCE_DIR/alarm-history.json" <<'PY'
+import json,sys
+for item in json.load(open(sys.argv[1])).get('AlarmHistoryItems',[]):
+    if item.get('HistorySummary') == 'Alarm updated from OK to ALARM':
+        print(item['Timestamp'])
+        raise SystemExit(0)
+raise SystemExit(1)
+PY
+    then
+      printf 'Candidate window contains a verified OK-to-ALARM transition.\n'
+      state=ALARM
+      break
+    fi
+  fi
   sleep 15
 done
 [[ "$metric_sum" != 0* && "$state" == ALARM ]] || { printf 'Metric or alarm did not fire.\n' >&2; exit 1; }

@@ -41,6 +41,25 @@ def positive_int_env(name: str, default: int) -> int:
     return value
 
 
+def put_log_events_with_retry(logs: Any, log_group: str, log_stream: str, batch: list[dict[str, Any]]) -> dict[str, Any]:
+    """Retry transient HTTP 408 responses with bounded exponential backoff."""
+    for attempt in range(5):
+        try:
+            return logs.put_log_events(
+                logGroupName=log_group,
+                logStreamName=log_stream,
+                logEvents=batch,
+            )
+        except ClientError as exc:
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status != 408 or attempt == 4:
+                raise
+            delay_seconds = 2 ** attempt
+            print(f"CloudWatch returned HTTP 408; retrying in {delay_seconds} seconds (attempt {attempt + 2}/5)")
+            time.sleep(delay_seconds)
+    raise RuntimeError("CloudWatch PutLogEvents retry loop ended unexpectedly")
+
+
 def main() -> int:
     session = boto3.Session()
     region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or session.region_name
@@ -109,11 +128,7 @@ def main() -> int:
                 # Flush the manifest before sending so partial-run source IDs remain available
                 # if a later PutLogEvents call fails.
                 manifest_file.flush()
-                response = logs.put_log_events(
-                    logGroupName=log_group,
-                    logStreamName=log_stream,
-                    logEvents=batch,
-                )
+                response = put_log_events_with_retry(logs, log_group, log_stream, batch)
                 rejected = response.get("rejectedLogEventsInfo")
                 if rejected:
                     raise RuntimeError(

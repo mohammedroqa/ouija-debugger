@@ -104,6 +104,17 @@ printf '{"Version":"2012-10-17","Statement":[{"Sid":"Task0TemporaryDynamoDBWrite
 [[ $(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) == False ]]
 aws lambda get-function-configuration --function-name "$INGEST_FN" --query '{CodeSha256:CodeSha256,LastModified:LastModified,DeadLetterConfig:DeadLetterConfig}' --output json | tee "$EVIDENCE_DIR/lambda-before.json"
 aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --output json | tee "$EVIDENCE_DIR/queue-before-run.json"
+"$PYTHON" - "$EVIDENCE_DIR/queue-before-run.json" <<'PY'
+import json,sys
+attributes=json.load(open(sys.argv[1])).get('Attributes',{})
+counts={name:int(attributes.get(name,'0')) for name in ('ApproximateNumberOfMessages','ApproximateNumberOfMessagesNotVisible')}
+if any(counts.values()):
+    raise SystemExit(
+        'The DLQ must be empty before starting a new candidate run; retained or in-flight '
+        f'messages found: {counts}. Recover unrelated retained payloads using their own run IDs; '
+        'do not delete them. Wait for in-flight messages to settle and verify the queue is empty.'
+    )
+PY
 aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --policy-document "file://$EVIDENCE_DIR/deny-policy.json"
 aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --query PolicyDocument --output json > "$EVIDENCE_DIR/deny-applied.json"
 printf 'Waiting for IAM propagation.\n'

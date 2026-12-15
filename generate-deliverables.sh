@@ -57,6 +57,11 @@ API_URL="$(aws cloudformation describe-stacks \
 [[ -n "$ACCOUNT_ID" && "$ACCOUNT_ID" != "None" ]] || fail "Could not resolve the AWS account ID."
 [[ -n "$API_URL" && "$API_URL" != "None" ]] || fail "Could not resolve ApiUrl for $STACK_NAME in $REGION. Run the setup/deployment script first."
 API_URL="${API_URL%/}"
+SOURCE_LOG_GROUP="$(aws cloudformation describe-stack-resources \
+  --stack-name "$STACK_NAME" --region "$REGION" \
+  --query 'StackResources[?ResourceType==`AWS::Logs::LogGroup` && starts_with(LogicalResourceId, `VictimLogs`)].PhysicalResourceId | [0]' \
+  --output text)"
+[[ -n "$SOURCE_LOG_GROUP" && "$SOURCE_LOG_GROUP" != "None" ]] || fail "Could not resolve the deployed victim source log group."
 
 narrate "I retrieve the active ouija-ingest-fn configuration and the DynamoDB table details from AWS. I also read the function's actual reserved-concurrency value; if AWS reports None, I store JSON null rather than assuming a value."
 LAMBDA_CONFIG="$(aws lambda get-function-configuration \
@@ -142,6 +147,7 @@ jq -n \
   --arg apiUrl "$API_URL" \
   --argjson lambdaConfig "$LAMBDA_CONFIG" \
   --argjson reservedConcurrency "$RESERVED_CONCURRENCY_JSON" \
+  --arg sourceLogGroup "$SOURCE_LOG_GROUP" \
   --argjson tableConfig "$TABLE_CONFIG" \
   '{
     stackName: $stackName,
@@ -150,7 +156,7 @@ jq -n \
     lambdaConfigurations: {
       "ouija-ingest-fn": ($lambdaConfig + {reservedConcurrentExecutions: $reservedConcurrency})
     },
-    sourceLogGroup: "/aws/lambda/ouija-victim-fn",
+    sourceLogGroup: $sourceLogGroup,
     subscriptionDestination: "ouija-ingest-fn",
     dynamodbTable: $tableConfig
   }' > "$INPUT_DIR/input 2.json"
@@ -195,6 +201,7 @@ if [[ ! -f "$OUTPUT_FILE" ]]; then
     --arg timestamp "$TIMESTAMP" \
     --arg runId "$RUN_ID" \
     --arg stackName "$STACK_NAME" \
+    --arg sourceLogGroup "$SOURCE_LOG_GROUP" \
     --arg region "$REGION" \
     --arg accountId "$ACCOUNT_ID" \
     --arg apiUrl "$API_URL" \
@@ -216,7 +223,7 @@ if [[ ! -f "$OUTPUT_FILE" ]]; then
         region: $region,
         accountId: $accountId,
         apiUrl: $apiUrl,
-        sourceLogGroup: "/aws/lambda/ouija-victim-fn",
+        sourceLogGroup: $sourceLogGroup,
         ingestFunction: "ouija-ingest-fn",
         dynamodbTable: "ouija-incidents"
       },
@@ -286,6 +293,7 @@ else
   narrate "I found an existing final output 1.json, so I preserve its measured results and decision. I update only the deployment metadata from the live AWS account and stack, leaving the experiment results untouched."
   jq --arg timestamp "$TIMESTAMP" \
     --arg stackName "$STACK_NAME" \
+    --arg sourceLogGroup "$SOURCE_LOG_GROUP" \
     --arg region "$REGION" \
     --arg accountId "$ACCOUNT_ID" \
     --arg apiUrl "$API_URL" \
@@ -294,13 +302,24 @@ else
        region: $region,
        accountId: $accountId,
        apiUrl: $apiUrl,
-       sourceLogGroup: "/aws/lambda/ouija-victim-fn",
+       sourceLogGroup: $sourceLogGroup,
        ingestFunction: "ouija-ingest-fn",
        dynamodbTable: "ouija-incidents"
      })
      | .decision //= {selectedCandidate: null, rationale: null}
      | .metadataUpdatedAt = $timestamp' \
     "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
+  mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
+fi
+
+if [[ -f "$PROJECT_DIR/task0-evidence/phase4/measured-results.json" ]]; then
+  jq --slurpfile measured "$PROJECT_DIR/task0-evidence/phase4/measured-results.json" '
+    .results = $measured[0].results
+    | .metrics = $measured[0].metrics
+    | .evidence = $measured[0].evidence
+    | .decision = $measured[0].decision
+    | .openItems = ($measured[0].openItems // [])
+  ' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
   mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 fi
 
@@ -354,6 +373,23 @@ MISSING_FIELDS="$(jq -r '
   | select(.[1] == null or .[1] == "")
   | .[0]
 ' "$OUTPUT_FILE")"
+if [[ -n "$MISSING_FIELDS" ]]; then
+  if [[ "${ALLOW_INCOMPLETE_EVIDENCE:-false}" == true ]]; then
+    # Null SNS receipt, CI references, and recovery elapsed times may be explicit
+    # open items. All measured results, run IDs, and the decision remain required.
+    REMAINING_FIELDS="$(jq -nr --argjson existing "$(jq -n --args '$ARGS.positional' $MISSING_FIELDS)" '
+      ["results.candidateA.recoveryTimeMinutes", "results.candidateB.recoveryTimeMinutes",
+       "results.candidateB.snsNotificationReceived", "evidence.githubCommitSha",
+       "evidence.githubActionsRunUrl"] as $allowed
+      | $existing[] | select(. as $field | $allowed | index($field) | not)
+    ')"
+    if [[ -z "$REMAINING_FIELDS" ]]; then
+      printf 'Packaging with explicitly acknowledged open evidence fields:\n'
+      printf '  - %s\n' $MISSING_FIELDS
+      MISSING_FIELDS=''
+    fi
+  fi
+fi
 if [[ -n "$MISSING_FIELDS" ]]; then
   printf '\nDeliverables are not ready for final packaging. Complete these fields in deliverables/final output 1.json:\n'
   printf '  - %s\n' $MISSING_FIELDS

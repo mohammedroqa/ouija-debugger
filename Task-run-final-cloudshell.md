@@ -256,7 +256,7 @@ Use the exact three experiment runs, not the healthy canaries. This selects the 
 cd "$PROJECT_DIR"
 mkdir -p task0-evidence/phase4
 
-for spec in baseline:a a:a b:b; do
+for spec in baseline:baseline a:a b:b; do
   label=${spec%%:*}
   output=${spec##*:}
   run_info="$(python3 - "$label" <<'PY'
@@ -289,6 +289,7 @@ Measure 100 healthy events separately per candidate. Each maximum must be strict
 cd "$PROJECT_DIR"
 npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
 aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{LastModified:LastModified,CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json > task0-evidence/phase4/latency-a-deployment.json
+export LOG_GROUP=OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
 TOTAL_EVENTS=100 RUN_LABEL=task0-latency-a python3 publish_task0_events.py | tee task0-evidence/phase4/latency-a-publisher.json
 A_RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-latency-a-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
 python3 task0-evidence/measure-phase4-latency.py --candidate a --run-info "$A_RUN_INFO" --evidence-dir task0-evidence/phase4
@@ -475,3 +476,6 @@ printf 'Completed evidence: %s/task0-evidence\n' "$PROJECT_DIR"
 - Do not confuse a one-event healthy canary with the 10,000-event candidate run during reconciliation.
 - Keep the baseline unrecovered. Replaying it destroys the control result.
 - Passing recovery counts do not imply passing latency, cost, SNS notification, or deployment evidence.
+- Before a new Candidate A run, confirm both visible and in-flight DLQ message counts are zero. `run-phase2.sh` fails before attaching the deny if either is nonzero. Recover unrelated retained payloads with their own original run IDs; never delete or purge them as a shortcut.
+- Candidate A replay accepts only events matching its run ID. Drain unrelated payloads separately, then resume the intended run. A stopped replay is not proof that the intended run is fully recovered.
+- The Phase 4 output mapping is `baseline:baseline a:a b:b`; do not overwrite the baseline report with Candidate A.
