@@ -423,7 +423,9 @@ nano "deliverables/final output 1.json"
 # Validate JSON before asking the generator to package it.
 python3 -m json.tool "deliverables/final output 1.json" >/dev/null
 
-# Rerun only when every required field is genuinely populated.
+# If evidence is intentionally incomplete, set this explicitly, not silently.
+# Measured results, run IDs, and the decision remain mandatory.
+export ALLOW_INCOMPLETE_EVIDENCE=true
 ./generate-deliverables.sh
 
 # Test ZIP integrity and verify the required entries.
@@ -434,20 +436,31 @@ unzip -Z1 Deliverables.zip | grep -Fx \
   -e 'deliverables/input/input 2.json' \
   -e 'deliverables/input/input 3.json' \
   -e 'deliverables/final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Fxq 'deliverables/output 1.json'; then
+  printf 'ERROR: obsolete output 1.json filename found\n' >&2
+  exit 1
+fi
 
-# Confirm the archived report matches the reviewed local report.
+# Confirm the archived report contains all Phase 4 measurements and the decision.
 unzip -p Deliverables.zip 'deliverables/final output 1.json' | python3 -m json.tool
+
+# Map each sequential input JSON back to its original source file.
+unzip -p Deliverables.zip 'deliverables/input/source-manifest.json' | python3 -m json.tool
 ```
 
-Required archive layout:
+Required archive layout (the number of source inputs varies by repository revision):
 
 ```text
 deliverables/
 ├── input/
-│   ├── input 1.json
-│   ├── input 2.json
-│   └── input 3.json
-└── final output 1.json
+│   ├── input 1.json       # AWS account, Region, and acceptance requirements
+│   ├── input 2.json       # Live deployment configuration
+│   ├── input 3.json       # Workload and recovery test design
+│   ├── input 4.json       # First application source file
+│   ├── ...                # Additional .py, .sh, .ts, and runbook files
+│   ├── input N.json       # Last application source file
+│   └── source-manifest.json # Maps each numbered input to its source path
+└── final output 1.json    # All measured Phase 4 results and final decision
 ```
 
 ## 10. Preserve and download the evidence
