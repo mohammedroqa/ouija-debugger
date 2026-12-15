@@ -223,7 +223,7 @@ async function readIncident(pk: string, sk: string): Promise<Incident | undefine
     Key: { pk, sk },
     ConsistentRead: true,
   }));
-  return response.Item as Incident | undefined;
+  return response?.Item as Incident | undefined;
 }
 
 function processedIds(incident: Incident): Set<string> {

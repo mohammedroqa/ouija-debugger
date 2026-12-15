@@ -8,7 +8,7 @@ on:
 
 env:
   NODE_VERSION: '24'
-  AWS_REGION: us-east-1
+  AWS_REGION: af-south-1
 
 jobs:
   # Phase 2: OIDC Authentication & GitHub Actions Workflow Setup
@@ -79,7 +79,7 @@ jobs:
         id: deploy
         run: |
           set +e
-          npx cdk deploy --require-approval never --output infra/cdk.out > /tmp/cdk-deploy.log 2>&1
+          npx cdk deploy --require-approval never --output infra/cdk.out --context enableIngestDlq=false > /tmp/cdk-deploy.log 2>&1
           DEPLOY_STATUS=$?
           API_URL=$(grep -oE 'https://[^"]+\.execute-api\.[^"]+\.amazonaws\.com' /tmp/cdk-deploy.log || echo "")
           echo "deploy-status=$DEPLOY_STATUS" >> $GITHUB_OUTPUT
@@ -114,9 +114,8 @@ jobs:
   # Phase 4: Deliverable Packaging & Evidence Recording
   package-deliverables:
     name: Package Deliverables
-    needs: validate-and-synth
+    needs: [validate-and-synth, deploy]
     runs-on: ubuntu-latest
-    if: always()
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -167,6 +166,7 @@ jobs:
   # Phase 5: Deploy Web Interface to GitHub Pages
   deploy-web:
     name: Deploy Web UI
+    needs: validate-and-synth
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     permissions:

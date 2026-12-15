@@ -327,6 +327,10 @@ function encodedEvent(logEvents: Array<Record<string, unknown>>) {
 
 describe('handler', () => {
   beforeEach(() => {
+    vi.mocked(libDynamodb.GetCommand).mockClear();
+    vi.mocked(libDynamodb.PutCommand).mockClear();
+    vi.mocked(libDynamodb.UpdateCommand).mockClear();
+    vi.mocked(cloudwatch.PutMetricDataCommand).mockClear();
     mockSend.mockReset();
     mockMetricSend.mockReset();
     mockMetricSend.mockResolvedValue({});
@@ -457,23 +461,24 @@ describe('handler', () => {
   });
 
   it('groups events into incidents correctly', async () => {
+    // Two windows require two independent read/put cycles. An undefined mock
+    // response models a missing incident just as an empty GetItem response does.
     const now = Date.now();
     const cwPayload = {
       messageType: 'DATA_MESSAGE',
       logEvents: [
         { id: '1', timestamp: now, message: '{"level":"ERROR","message":"Error 1","service":"api"}' },
-        { id: '2', timestamp: now + 5000, message: '{"level":"ERROR","message":"Error 2","service":"api"}' },
+        { id: '2', timestamp: now + 61000, message: '{"level":"ERROR","message":"Error 2","service":"api"}' },
       ],
     };
     const compressed = zlib.gzipSync(Buffer.from(JSON.stringify(cwPayload), 'utf8'));
-    const base64 = compressed.toString('base64');
+    const event = { awslogs: { data: compressed.toString('base64') } };
 
-    const event = { awslogs: { data: base64 } };
-
-    mockSend.mockResolvedValueOnce({});
+    mockSend.mockResolvedValueOnce({}).mockResolvedValueOnce({});
 
     await handler(event);
 
-    expect(mockSend).toHaveBeenCalled();
+    expect(vi.mocked(libDynamodb.GetCommand)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(libDynamodb.PutCommand)).toHaveBeenCalledTimes(2);
   });
 });
