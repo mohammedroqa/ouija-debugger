@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi, Mock } from 'vitest';
 import * as zlib from 'zlib';
 import * as dynamodb from '@aws-sdk/client-dynamodb';
 import * as libDynamodb from '@aws-sdk/lib-dynamodb';
+import * as cloudwatch from '@aws-sdk/client-cloudwatch';
 import { parseLine, decodeCloudWatchPayload, groupEvents, handler } from './index';
+
+vi.mock('@aws-sdk/client-cloudwatch');
 
 // Mock AWS SDK clients
 vi.mock('@aws-sdk/client-dynamodb');
@@ -10,6 +13,9 @@ vi.mock('@aws-sdk/lib-dynamodb');
 
 // Create typed mocks
 const mockSend = vi.fn();
+const mockMetricSend = vi.fn();
+
+vi.mocked(cloudwatch.CloudWatchClient).mockImplementation(() => ({ send: mockMetricSend }) as unknown as cloudwatch.CloudWatchClient);
 
 // Wire mockSend into DynamoDBDocumentClient.from before any test runs
 vi.mocked(libDynamodb.DynamoDBDocumentClient.from).mockReturnValue({
@@ -314,10 +320,83 @@ describe('parseLine property-based tests', () => {
 });
 
 // Mock tests for handler and DynamoDB
+function encodedEvent(logEvents: Array<Record<string, unknown>>) {
+  const payload = { messageType: 'DATA_MESSAGE', logEvents };
+  return { awslogs: { data: zlib.gzipSync(Buffer.from(JSON.stringify(payload))).toString('base64') } };
+}
+
 describe('handler', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockSend.mockReset();
+    mockMetricSend.mockReset();
+    mockMetricSend.mockResolvedValue({});
     process.env.INCIDENTS_TABLE_NAME = 'ouija-incidents';
+  });
+
+
+  it('preserves source event identity and emits per-event persistence telemetry', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const event = encodedEvent([{ id: 'source-123', timestamp: 1700000000000, message: JSON.stringify({ level: 'ERROR', message: 'failure', service: 'test-service', correlationId: 'run-1' }) }]);
+    mockSend.mockResolvedValueOnce({});
+
+    await handler(event);
+
+    const put = vi.mocked(libDynamodb.PutCommand).mock.calls.at(-1)?.[0];
+    expect(put?.Item.events[0]).toMatchObject({ sourceEventId: 'source-123', correlationId: 'run-1', service: 'test-service', timestamp: 1700000000000 });
+    const telemetry = log.mock.calls.map(call => String(call[0])).filter(line => line.includes('Task0EventPersisted')).map(line => JSON.parse(line));
+    expect(telemetry).toHaveLength(1);
+    expect(telemetry[0]).toMatchObject({ sourceEventId: 'source-123', correlationId: 'run-1', sourceTimestampMs: 1700000000000, service: 'test-service' });
+    log.mockRestore();
+  });
+
+  it('does not append a duplicate source event during replay', async () => {
+    const timestamp = 1700000000000;
+    const stored = { timestamp, message: 'failure', level: 'ERROR', service: 'test-service', correlationId: 'run-1', parsed: true, sourceEventId: 'source-123' };
+    mockSend.mockResolvedValue({ Item: { pk: 'test-service#1699999980000', sk: 'incident-1699999980000', service: 'test-service', events: [stored], version: 1, processedSourceEventIds: ['source-123'] } });
+    const event = encodedEvent([{ id: 'source-123', timestamp, message: JSON.stringify(stored) }]);
+
+    await handler(event);
+
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(libDynamodb.UpdateCommand)).not.toHaveBeenCalled();
+  });
+
+  it('preserves original grouping and increments version for a new replay event', async () => {
+    const timestamp = 1700000000000;
+    const stored = { timestamp, message: 'failure', level: 'ERROR', service: 'test-service', correlationId: 'run-1', parsed: true, sourceEventId: 'source-123' };
+    mockSend.mockResolvedValueOnce({ Item: { pk: 'test-service#1699999980000', sk: 'incident-1699999980000', service: 'test-service', events: [stored], version: 4, processedSourceEventIds: ['source-123'] } }).mockResolvedValueOnce({});
+    const second = { ...stored, correlationId: 'run-2' };
+    const event = encodedEvent([{ id: 'source-124', timestamp: timestamp + 1000, message: JSON.stringify(second) }]);
+
+    await handler(event);
+
+    const update = vi.mocked(libDynamodb.UpdateCommand).mock.calls.at(-1)?.[0];
+    expect(update?.Key).toEqual({ pk: 'test-service#1699999980000', sk: 'incident-1699999980000' });
+    expect(update?.ConditionExpression).toContain('#ver = :expectedVersion');
+    expect(update?.ExpressionAttributeValues?.[':expectedVersion']).toBe(4);
+    expect(update?.ExpressionAttributeValues?.[':allEvents']).toHaveLength(2);
+  });
+
+  it('emits the exhaustion metric once and rethrows the original persistence error', async () => {
+    const error = Object.assign(new Error('writes denied'), { name: 'AccessDeniedException' });
+    mockSend.mockRejectedValue(error);
+    const event = encodedEvent([{ id: 'source-123', timestamp: 1700000000000, message: JSON.stringify({ level: 'ERROR', message: 'failure', service: 'test-service' }) }]);
+
+    await expect(handler(event)).rejects.toBe(error);
+    expect(mockMetricSend).toHaveBeenCalledTimes(1);
+    const metric = vi.mocked(cloudwatch.PutMetricDataCommand).mock.calls.at(-1)?.[0];
+    expect(metric).toMatchObject({ Namespace: 'Ouija/Ingestion', MetricData: [{ MetricName: 'PersistenceRetryExhausted', Dimensions: [{ Name: 'FunctionName', Value: 'ouija-ingest-fn' }] }] });
+  });
+
+  it('preserves the persistence error when metric publication fails', async () => {
+    const error = Object.assign(new Error('writes denied'), { name: 'AccessDeniedException' });
+    mockSend.mockRejectedValue(error);
+    mockMetricSend.mockRejectedValue(new Error('metric denied'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const event = encodedEvent([{ id: 'source-123', timestamp: 1700000000000, message: JSON.stringify({ level: 'ERROR', message: 'failure', service: 'test-service' }) }]);
+
+    await expect(handler(event)).rejects.toBe(error);
+    expect(mockMetricSend).toHaveBeenCalledTimes(1);
   });
 
   it('processes CloudWatch logs successfully', async () => {

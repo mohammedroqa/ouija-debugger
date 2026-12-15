@@ -1,0 +1,477 @@
+# Ouija Debugger Task 0: Complete AWS CloudShell Runbook
+
+This runbook prepares the environment, runs the unrecovered baseline, tests both recovery candidates, compares them, and packages only measured evidence.
+
+> **Use an isolated test account, not production.** Failure tests temporarily deny writes to `ouija-incidents` and each full run sends 10,000 synthetic errors. Run one experiment at a time and keep CloudShell open until cleanup finishes.
+>
+> **Region:** `af-south-1`; stack: `OuijaStack`. Check the account with STS before proceeding.
+>
+> **Source prerequisite:** Phases 2–4 require the idempotent ingest handler, `Task0EventPersisted`, `PersistenceRetryExhausted`, the CDK DLQ toggle, and helper scripts in `task0-evidence/`. An older `main` branch is insufficient.
+>
+> **Do not invent evidence.** Failed latency or cost criteria stay failures. Unconfirmed SNS email or a missing GitHub Actions URL stays unverified. Do not use placeholders merely to obtain `Deliverables.zip`.
+
+## 1. Put the correct repository in CloudShell
+
+If the current source and helper scripts exist only locally, package them on the local computer first.
+
+```bash
+# Run outside CloudShell, from the repository root.
+cd /home/overdev/Downloads/ouija-debugger
+
+# Preserve source and runners without dependencies, build output, or old evidence.
+tar \
+  --exclude=.git \
+  --exclude=node_modules \
+  --exclude='*/dist' \
+  --exclude=cdk.out \
+  --exclude=__pycache__ \
+  --exclude=deliverables \
+  -czf "$HOME/ouija-task0-cloudshell.tar.gz" .
+
+# Inspect the archive before uploading it.
+tar -tzf "$HOME/ouija-task0-cloudshell.tar.gz" | head -n 60
+```
+
+Open **CloudShell in `af-south-1`**, choose **Actions -> Upload file**, and upload `$HOME/ouija-task0-cloudshell.tar.gz`. If the complete repository is committed and pushed, cloning that revision is preferable.
+
+```bash
+# Extract the uploaded archive into the CloudShell repository directory.
+export PROJECT_DIR="$HOME/ouija-debugger"
+mkdir -p "$PROJECT_DIR"
+tar -tzf "$HOME/ouija-task0-cloudshell.tar.gz" | head -n 30
+tar -xzf "$HOME/ouija-task0-cloudshell.tar.gz" -C "$PROJECT_DIR"
+cd "$PROJECT_DIR"
+
+# Confirm the application and all helpers are present.
+ls -l generate-baseline.sh publish_task0_events.py reconcile_task0_run.py \
+  replay_task0_dlq.py recover_task0_missing.py \
+  infra/lib/ouija-stack.ts services/ingest/index.ts services/ingest/ingest.test.ts \
+  task0-evidence/run-phase1.sh task0-evidence/run-phase2.sh \
+  task0-evidence/run-phase3.sh task0-evidence/count-retry-exhaustions.py \
+  task0-evidence/measure-phase4-latency.py task0-evidence/calculate-phase4-cost.py
+
+# Verify candidate behavior, not merely script presence.
+grep -n 'Task0EventPersisted\|processedSourceEventIds\|PersistenceRetryExhausted' services/ingest/index.ts
+grep -n 'enableIngestDlq\|deadLetterQueue\|retryAttempts' infra/lib/ouija-stack.ts
+
+# If using Git, record its status and do not overwrite uncommitted work.
+git status --short --branch 2>/dev/null || true
+```
+
+## 2. Establish the CloudShell session
+
+CloudShell uses console session credentials. Do not run `aws login` in CloudShell.
+
+```bash
+# Set one verified Region for every AWS and CDK command.
+export AWS_REGION=af-south-1
+export AWS_DEFAULT_REGION="$AWS_REGION"
+export AWS_PAGER=""
+export AWS_CLI_AUTO_PROMPT=off
+export PROJECT_DIR="$HOME/ouija-debugger"
+export PYTHON=python3
+export INGEST_FN=ouija-ingest-fn
+export TABLE_NAME=ouija-incidents
+export POLICY_NAME=Task0-Temporary-DynamoDB-Write-Deny
+cd "$PROJECT_DIR"
+
+# Confirm the intended AWS account before deployment or failure injection.
+aws sts get-caller-identity --region "$AWS_REGION"
+
+# Install Python SDK support used by the experiment helpers.
+python3 -m pip install --user 'boto3[crt]'
+python3 -c 'import boto3, awscrt; print("AWS Python dependencies are ready")'
+
+# Resolve live log groups instead of outdated /aws/lambda/ouija-* defaults.
+export LOG_GROUP="$(aws lambda get-function-configuration --function-name ouija-victim-fn --region "$AWS_REGION" --query 'LoggingConfig.LogGroup' --output text)"
+export INGEST_LOG_GROUP="$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query 'LoggingConfig.LogGroup' --output text)"
+export ROLE_ARN="$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query Role --output text)"
+export ROLE_NAME="${ROLE_ARN##*/}"
+export TABLE_ARN="$(aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query Table.TableArn --output text)"
+export ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+export QUEUE_URL="https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest-dlq"
+export ALARM_NAME=Ouija-PersistenceRetryExhausted
+
+# None of these values should be empty or None.
+printf 'Source: %s\nIngest: %s\nRole: %s\nTable: %s\n' "$LOG_GROUP" "$INGEST_LOG_GROUP" "$ROLE_NAME" "$TABLE_ARN"
+```
+
+## 3. Prepare and deploy the application
+
+The setup script installs dependencies, builds and tests the project, deploys the stack, checks resources, and sends smoke requests. It does not run the baseline or recovery phases.
+
+```bash
+# Align CI with the verified Region if it will deploy to this stack.
+grep -n 'AWS_REGION:' .github/workflows/main.yml
+sed -i 's/^  AWS_REGION: .*/  AWS_REGION: af-south-1/' .github/workflows/main.yml
+git diff --check 2>/dev/null || true
+git diff -- .github/workflows/main.yml 2>/dev/null || true
+
+# Use the verified account and Region for local CDK deployment.
+export CDK_DEFAULT_REGION="$AWS_REGION"
+export CDK_DEFAULT_ACCOUNT="$ACCOUNT_ID"
+
+# Validate source and infrastructure before deployment.
+npm ci
+npm test
+npm run build --workspaces --if-present
+npm run synth -w infra -- --context enableIngestDlq=false
+
+# Run environment preparation and smoke tests once, if not already deployed.
+chmod +x generate-baseline.sh
+./generate-baseline.sh
+
+# Deploy candidate-capable source with a safe, detached-DLQ default.
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+
+# Record live code and check for a leftover temporary deny.
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{State:State,LastUpdateStatus:LastUpdateStatus,CodeSha256:CodeSha256,LastModified:LastModified,DeadLetterConfig:DeadLetterConfig}' --output json
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+```
+
+## 4. Phase 1: establish the unrecovered baseline
+
+The runner denies only `PutItem` and `UpdateItem`, checks a failure canary, sends the 10,000-event control, waits for retries, reconciles source IDs, then removes the deny and checks a healthy canary. Do not recover the baseline.
+
+```bash
+# Run the baseline from its evidence directory.
+cd "$PROJECT_DIR/task0-evidence"
+chmod +x run-phase1.sh
+./run-phase1.sh
+
+# Record and inspect the new phase1-XXXXXX evidence directory.
+cat /tmp/ouija-phase1-current
+export PHASE1_DIR="$(cat /tmp/ouija-phase1-current)"
+python3 -m json.tool "$PHASE1_DIR/baseline-reconciliation.json" | head -n 45
+
+# Check the restored healthy canary and removal of the temporary policy.
+python3 -m json.tool "$PHASE1_DIR/baseline-healthy-canary.json"
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+cd "$PROJECT_DIR"
+```
+
+Expected control evidence: 10,000 source events and 10,000 missing before recovery. Missing records are intentional evidence, not a failed test procedure.
+
+## 5. Phase 2: Candidate A, SQS DLQ replay
+
+Candidate A retains original CloudWatch subscription envelopes after Lambda asynchronous retries are exhausted. After restoring writes, replay invokes them synchronously and intentionally repeats one payload to test idempotency.
+
+```bash
+# Attach the DLQ and deploy Candidate A.
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
+
+# Verify queue attributes and the live Lambda target before failure injection.
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names QueueArn MessageRetentionPeriod VisibilityTimeout SqsManagedSseEnabled --region "$AWS_REGION" --output json
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json
+aws lambda get-function-event-invoke-config --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{MaximumEventAgeInSeconds:MaximumEventAgeInSeconds,MaximumRetryAttempts:MaximumRetryAttempts}'
+
+# Run Candidate A. Do not add a failure canary while this DLQ is attached.
+cd "$PROJECT_DIR/task0-evidence"
+chmod +x run-phase2.sh
+./run-phase2.sh
+
+# Inspect event-level recovery. Queue deletion alone does not prove recovery.
+python3 -m json.tool "$PROJECT_DIR/task0-evidence/phase2/after-replay.json"
+
+# If later messages arrived after the first pass, replay only this Candidate A run.
+export RUN_ID="$(cat "$PROJECT_DIR/task0-evidence/phase2/candidate-a-run-id.txt")"
+export LOG_STREAM="$RUN_ID"
+cd "$PROJECT_DIR"
+python3 replay_task0_dlq.py --skip-duplicate-test
+python3 reconcile_task0_run.py --details > task0-evidence/phase2/after-drain-reconciliation.json
+
+# Check queue state and removal of the temporary deny.
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --region "$AWS_REGION" --output json
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+```
+
+Expected recovery evidence: `sourceEvents=10000`, `persistedUniqueEvents=10000`, `missingCount=0`, `duplicateIdCount=0`, and `wrongGroupCount=0`.
+
+## 6. Phase 3: Candidate B, CloudWatch alarm and manual recovery
+
+Candidate B retains no DLQ payloads. It publishes a custom metric on final persistence failure, raises an alarm, and uses the original source stream to recover only IDs still missing. An email recipient must confirm the subscription and receive the alarm for full SNS verification. Without an email, mark receipt unverified.
+
+```bash
+# Deploy Candidate B with the DLQ detached while retaining the queue and evidence.
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+
+# Verify the detached DLQ and unchanged retry settings.
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json
+aws lambda get-function-event-invoke-config --function-name "$INGEST_FN" --region "$AWS_REGION"
+
+# Create or resolve the alert topic.
+export SNS_TOPIC_ARN="$(aws sns create-topic --name ouija-ingestion-alerts --region "$AWS_REGION" --query TopicArn --output text)"
+
+# For full SNS verification, enter a real address and confirm the AWS email.
+# Skip only if intentionally recording notification receipt as unverified.
+read -r -p 'Operator email for Task 0 alerts: ' SNS_EMAIL
+if [[ -n "$SNS_EMAIL" ]]; then
+  aws sns subscribe --topic-arn "$SNS_TOPIC_ARN" --protocol email --notification-endpoint "$SNS_EMAIL" --region "$AWS_REGION"
+fi
+aws sns list-subscriptions-by-topic --topic-arn "$SNS_TOPIC_ARN" --region "$AWS_REGION" --output table
+
+# Create the alarm with the verified SNS action.
+aws cloudwatch put-metric-alarm \
+  --alarm-name "$ALARM_NAME" \
+  --namespace Ouija/Ingestion \
+  --metric-name PersistenceRetryExhausted \
+  --dimensions Name=FunctionName,Value="$INGEST_FN" \
+  --statistic Sum --period 60 --threshold 1 \
+  --comparison-operator GreaterThanOrEqualToThreshold \
+  --evaluation-periods 1 --datapoints-to-alarm 1 \
+  --treat-missing-data notBreaching \
+  --alarm-actions "$SNS_TOPIC_ARN" \
+  --region "$AWS_REGION"
+
+# Confirm the alarm is OK before the full failure run.
+aws cloudwatch describe-alarms --alarm-names "$ALARM_NAME" --region "$AWS_REGION" --query 'MetricAlarms[0].{State:StateValue,Actions:AlarmActions}' --output json
+
+# Run Candidate B: metric, alarm, healthy restoration, dry run, and recovery.
+cd "$PROJECT_DIR/task0-evidence"
+chmod +x run-phase3.sh
+./run-phase3.sh
+
+# Inspect the dry run, execution log, alarm evidence, and reconciliation.
+cat "$PROJECT_DIR/task0-evidence/phase3/recovery-dry-run.log"
+cat "$PROJECT_DIR/task0-evidence/phase3/recovery-execute.log"
+python3 -m json.tool "$PROJECT_DIR/task0-evidence/phase3/alarm-after-failure.json" | head -n 45
+python3 -m json.tool "$PROJECT_DIR/task0-evidence/phase3/after-recovery.json"
+
+# Confirm receipt in the operator mailbox before recording SNS success.
+# Also verify that the deny is gone and the table is ACTIVE.
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query 'Table.TableStatus' --output text
+```
+
+Expected recovery evidence: nonzero `PersistenceRetryExhausted`, an actual `ALARM` transition, a dry run selecting only missing IDs, and final `sourceEvents=10000` with zero missing, duplicates, and wrong groups.
+
+## 7. Phase 4: compare integrity, latency, cost, and effort
+
+Use the exact three experiment runs, not the healthy canaries. This selects the latest complete 10,000-event run for each label.
+
+```bash
+# Reconcile all three runs with the same utility.
+cd "$PROJECT_DIR"
+mkdir -p task0-evidence/phase4
+
+for spec in baseline:a a:a b:b; do
+  label=${spec%%:*}
+  output=${spec##*:}
+  run_info="$(python3 - "$label" <<'PY'
+import glob, json, os, sys
+label = sys.argv[1]
+valid = []
+for path in glob.glob(os.path.expanduser(f'~/task0-{label}-*-run-info.json')):
+    try:
+        with open(path) as stream:
+            data = json.load(stream)
+        if data['expectedEvents'] == 10000 and data['publishedEvents'] == 10000:
+            valid.append(path)
+    except (OSError, ValueError, TypeError):
+        pass
+if not valid:
+    raise SystemExit(f'No complete 10,000-event run found for {label}')
+print(max(valid, key=os.path.getmtime))
+PY
+)"
+  export RUN_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$run_info")"
+  export LOG_STREAM="$RUN_ID"
+  python3 reconcile_task0_run.py --details | tee "task0-evidence/phase4/${output}-final-reconciliation.json"
+done
+```
+
+Measure 100 healthy events separately per candidate. Each maximum must be strictly below 2,000 ms to pass.
+
+```bash
+# Candidate A: attach the DLQ and publish the healthy latency sample.
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{LastModified:LastModified,CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json > task0-evidence/phase4/latency-a-deployment.json
+TOTAL_EVENTS=100 RUN_LABEL=task0-latency-a python3 publish_task0_events.py | tee task0-evidence/phase4/latency-a-publisher.json
+A_RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-latency-a-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+python3 task0-evidence/measure-phase4-latency.py --candidate a --run-info "$A_RUN_INFO" --evidence-dir task0-evidence/phase4
+
+# Candidate B: detach the DLQ and publish its separate sample.
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{LastModified:LastModified,CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json > task0-evidence/phase4/latency-b-deployment.json
+TOTAL_EVENTS=100 RUN_LABEL=task0-latency-b python3 publish_task0_events.py | tee task0-evidence/phase4/latency-b-publisher.json
+B_RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-latency-b-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+python3 task0-evidence/measure-phase4-latency.py --candidate b --run-info "$B_RUN_INFO" --evidence-dir task0-evidence/phase4
+
+# Inspect both reports even when the acceptance assertion fails.
+python3 -m json.tool task0-evidence/phase4/latency-a-report.json | head -n 25
+python3 -m json.tool task0-evidence/phase4/latency-b-report.json | head -n 25
+```
+
+The latency utility returns nonzero if the maximum exceeds 2,000 ms. That is a **measured acceptance failure**, not permission to delete the report or rerun until a favorable result appears.
+
+### Cost inputs and deterministic estimate
+
+The calculator assumes **1,000,000 events/day**, not observed production traffic. It includes measured Lambda duration, DynamoDB requests, log ingestion, and candidate-specific SQS or metric/alarm/SNS costs. Change its assumptions if the intended volume differs.
+
+```bash
+# Capture Lambda Duration datapoints for the healthy measurement window.
+cd "$PROJECT_DIR"
+aws cloudwatch get-metric-statistics \
+  --namespace AWS/Lambda --metric-name Duration \
+  --dimensions Name=FunctionName,Value="$INGEST_FN" \
+  --start-time "$(date -u -d '15 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" \
+  --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --period 60 --statistics Average Maximum \
+  --region "$AWS_REGION" --output json \
+  > task0-evidence/phase4/latency-lambda-duration.json
+
+# Retrieve Lambda request and GB-second prices.
+aws pricing get-products --service-code AWSLambda --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 Type=TERM_MATCH,Field=productFamily,Value=Serverless \
+  --format-version aws_v1 --max-results 100 --output json \
+  > task0-evidence/phase4/pricing-lambda-serverless.json
+aws pricing get-products --service-code AWSLambda --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 Type=TERM_MATCH,Field=group,Value=AWS-Lambda-Duration \
+  --format-version aws_v1 --output json \
+  > task0-evidence/phase4/pricing-lambda-duration.json
+
+# Retrieve on-demand DynamoDB read/write prices.
+aws pricing get-products --service-code AmazonDynamoDB --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 Type=TERM_MATCH,Field=operation,Value=PayPerRequestThroughput \
+  --format-version aws_v1 --output json \
+  > task0-evidence/phase4/pricing-dynamodb-units.json
+
+# Retrieve Standard SQS request prices.
+aws pricing get-products --service-code AWSQueueService --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 \
+  --format-version aws_v1 --max-results 100 --output json \
+  > task0-evidence/phase4/pricing-sqs-products.json
+
+# Retrieve CloudWatch metric, alarm, and log-ingestion prices.
+aws pricing get-products --service-code AmazonCloudWatch --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 \
+  --format-version aws_v1 --max-results 100 --output json \
+  > task0-evidence/phase4/pricing-cloudwatch-af-south-1-page1.json
+
+# Retrieve SNS publish and email delivery prices.
+aws pricing get-products --service-code AmazonSNS --region us-east-1 \
+  --filters Type=TERM_MATCH,Field=regionCode,Value=af-south-1 \
+  --format-version aws_v1 --max-results 100 --output json \
+  > task0-evidence/phase4/pricing-sns-af-south-1.json
+
+# Compute costs with a script and retain the assumptions and formulas.
+python3 task0-evidence/calculate-phase4-cost.py
+python3 -m json.tool task0-evidence/phase4/cost-estimate.json
+```
+
+## 8. Write the decision and perform safe-state checks
+
+Document recovery integrity, both latency reports, forecast assumptions, operator effort, and every open requirement. Select `candidateA`, `candidateB`, or `neither` only from measured evidence.
+
+```bash
+# Review all measured reports before writing the recommendation.
+cd "$PROJECT_DIR"
+for file in \
+  task0-evidence/phase4/baseline-final-reconciliation.json \
+  task0-evidence/phase4/a-final-reconciliation.json \
+  task0-evidence/phase4/b-final-reconciliation.json \
+  task0-evidence/phase4/latency-a-report.json \
+  task0-evidence/phase4/latency-b-report.json \
+  task0-evidence/phase4/cost-estimate.json; do
+  printf '\n--- %s ---\n' "$file"
+  python3 -m json.tool "$file" | head -n 35
+done
+
+# Write measured results and the recommendation, including open items.
+nano task0-evidence/phase4/measured-results.json
+nano task0-evidence/phase4/phase4-recommendation.md
+
+# Verify that the temporary deny is absent, not merely assumed removed.
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+
+# Confirm Candidate B's safe default: DLQ detached, function active, table ACTIVE.
+aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{State:State,LastUpdateStatus:LastUpdateStatus,DeadLetterConfig:DeadLetterConfig}' --output json
+aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query 'Table.TableStatus' --output text
+
+# Retain the SQS queue and its messages for evidence. Never purge it as a shortcut.
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --region "$AWS_REGION" --output json
+
+# Publish one fresh healthy event through the real source path.
+TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy python3 publish_task0_events.py
+export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export RUN_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
+export LOG_STREAM="$RUN_ID"
+python3 reconcile_task0_run.py --details | tee task0-evidence/phase4/healthy-reconciliation.json
+```
+
+## 9. Generate and inspect the evidence package
+
+The generator creates a template on its first run. Fill it only from actual measurements and run references. A real GitHub Actions URL requires an actual workflow deployment; local CDK deployment does not supply one.
+
+```bash
+# Generate the required inputs and initial result template.
+cd "$PROJECT_DIR"
+export REGION="$AWS_REGION"
+export STACK_NAME=OuijaStack
+chmod +x generate-deliverables.sh
+./generate-deliverables.sh
+
+# Populate results from measured-results.json and the recommendation.
+# Required: baseline, candidates, latency, costs, volume, run IDs, and decision.
+# Required only when actually available: SNS receipt and GitHub Actions run URL.
+nano "deliverables/final output 1.json"
+
+# Validate JSON before asking the generator to package it.
+python3 -m json.tool "deliverables/final output 1.json" >/dev/null
+
+# Rerun only when every required field is genuinely populated.
+./generate-deliverables.sh
+
+# Test ZIP integrity and verify the required entries.
+unzip -t Deliverables.zip
+unzip -l Deliverables.zip
+unzip -Z1 Deliverables.zip | grep -Fx \
+  -e 'deliverables/input/input 1.json' \
+  -e 'deliverables/input/input 2.json' \
+  -e 'deliverables/input/input 3.json' \
+  -e 'deliverables/final output 1.json'
+
+# Confirm the archived report matches the reviewed local report.
+unzip -p Deliverables.zip 'deliverables/final output 1.json' | python3 -m json.tool
+```
+
+Required archive layout:
+
+```text
+deliverables/
+├── input/
+│   ├── input 1.json
+│   ├── input 2.json
+│   └── input 3.json
+└── final output 1.json
+```
+
+## 10. Preserve and download the evidence
+
+CloudShell's home directory is not a durable evidence store. Download the manifests, reconciliation reports, metrics, and recommendation after the experiments finish.
+
+```bash
+# Package evidence and publisher records without deleting cloud evidence.
+cd "$PROJECT_DIR"
+tar -czf "$HOME/task0-evidence-results.tar.gz" \
+  task0-evidence \
+  "$HOME"/task0-*-run-info.json \
+  "$HOME"/task0-*-expected-events.csv
+
+# Inspect the archive before downloading it via Actions -> Download file.
+tar -tzf "$HOME/task0-evidence-results.tar.gz" | head -n 80
+printf 'Completed evidence: %s/task0-evidence\n' "$PROJECT_DIR"
+```
+
+## Rerun and recovery notes
+
+- Rerun only the intended phase. Each full failure run publishes a new 10,000-event workload and must have its own run ID.
+- If interrupted during failure injection, resolve the live role and remove `Task0-Temporary-DynamoDB-Write-Deny` after verifying it exists. Never delete the default execution policy.
+- If a healthy canary initially fails immediately after deny removal, wait for IAM propagation and inspect Lambda retry logs before declaring the normal path broken.
+- Retry-exhaustion counting must paginate CloudWatch Logs. A single page or multiline CLI query is not a reliable total.
+- Do not confuse a one-event healthy canary with the 10,000-event candidate run during reconciliation.
+- Keep the baseline unrecovered. Replaying it destroys the control result.
+- Passing recovery counts do not imply passing latency, cost, SNS notification, or deployment evidence.

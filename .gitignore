@@ -3,4 +3,10 @@ cdk.out/
 dist/
 .env
 *.log
+__pycache__/
+*.py[cod]
+# Generated experiment data and incomplete deliverable templates stay local.
+task0-evidence/phase*/
+deliverables/
+# Reusable experiment helpers under task0-evidence/ are version controlled.
 # NOTE: never ignore /.kiro (required for Kiroween submission)

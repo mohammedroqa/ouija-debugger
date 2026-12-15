@@ -6,6 +6,7 @@ import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as ddb from 'aws-cdk-lib/aws-dynamodb';
 import * as logsDest from 'aws-cdk-lib/aws-logs-destinations';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as path from 'path';
 
 export class OuijaStack extends cdk.Stack {
@@ -60,6 +61,15 @@ export class OuijaStack extends cdk.Stack {
       }),
     });
 
+    // Task 0 Candidate A uses the Lambda DLQ; Candidate B keeps the queue but detaches it.
+    const ingestDlq = new sqs.Queue(this, 'IngestDlq', {
+      queueName: 'ouija-ingest-dlq',
+      retentionPeriod: cdk.Duration.days(4),
+      visibilityTimeout: cdk.Duration.seconds(300),
+      encryption: sqs.QueueEncryption.SQS_MANAGED,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+    const enableIngestDlq = ['true', true].includes(this.node.tryGetContext('enableIngestDlq'));
     // ==================== INGEST FUNCTION ====================
     // Temporarily allow deployment below the account's 10-execution unreserved buffer.
     // Remove this context flag once the account concurrency quota is increased.
@@ -77,6 +87,9 @@ export class OuijaStack extends cdk.Stack {
         retention: logs.RetentionDays.ONE_WEEK,
         removalPolicy: cdk.RemovalPolicy.DESTROY,
       }),
+      deadLetterQueue: enableIngestDlq ? ingestDlq : undefined,
+      retryAttempts: 2,
+      maxEventAge: cdk.Duration.hours(4),
       environment: {
         INCIDENTS_TABLE_NAME: incidentsTable.tableName,
       },
@@ -85,7 +98,13 @@ export class OuijaStack extends cdk.Stack {
       const ingestResource = ingest.node.defaultChild as lambda.CfnFunction;
       ingestResource.reservedConcurrentExecutions = 5;
     }
-    incidentsTable.grantWriteData(ingest);
+    incidentsTable.grantReadWriteData(ingest);
+    ingestDlq.grantSendMessages(ingest);
+    ingest.addToRolePolicy(new cdk.aws_iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: { StringEquals: { 'cloudwatch:namespace': 'Ouija/Ingestion' } },
+    }));
 
     // ==================== DIAGNOSE FUNCTION ====================
     // Uses simulated LLM feedback instead of Bedrock
@@ -206,5 +225,7 @@ export class OuijaStack extends cdk.Stack {
     new cdk.CfnOutput(this, 'ApiUrl', {
       value: apiGateway.apiEndpoint,
     });
+    new cdk.CfnOutput(this, 'IngestDlqUrl', { value: ingestDlq.queueUrl });
+    new cdk.CfnOutput(this, 'IngestDlqArn', { value: ingestDlq.queueArn });
   }
 }

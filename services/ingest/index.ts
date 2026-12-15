@@ -1,6 +1,7 @@
+import { CloudWatchClient, PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import * as zlib from 'zlib';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { Context } from 'aws-lambda';
 
 // Constants
@@ -27,7 +28,13 @@ interface CloudWatchLog {
   };
 }
 
-interface ParsedLogEvent {
+let _cloudWatchClient: CloudWatchClient | undefined;
+function getCloudWatchClient(): CloudWatchClient {
+  if (!_cloudWatchClient) _cloudWatchClient = new CloudWatchClient({});
+  return _cloudWatchClient;
+}
+
+export interface ParsedLogEvent {
   timestamp: number;
   message: string;
   level: string;
@@ -35,9 +42,10 @@ interface ParsedLogEvent {
   correlationId?: string;
   stack?: string;
   parsed: boolean;
+  sourceEventId?: string;
 }
 
-interface Incident {
+export interface Incident {
   pk: string;
   sk: string;
   service: string;
@@ -46,6 +54,49 @@ interface Incident {
   status: string;
   events: ParsedLogEvent[];
   version: number;
+  processedSourceEventIds?: string[];
+}
+
+export function sourceEventIdentity(event: ParsedLogEvent): string {
+  return event.sourceEventId || event.correlationId || `${event.timestamp}:${event.message}`;
+}
+
+export function incidentIdFor(events: ParsedLogEvent[]): string {
+  const service = events[0].service || 'unknown';
+  const windowStart = getWindowStart(events[0].timestamp);
+  return `${service}#${windowStart}#incident-${windowStart}`;
+}
+
+function emitTask0EventPersisted(events: ParsedLogEvent[]): void {
+  const persistedAtMs = Date.now();
+  const incidentId = incidentIdFor(events);
+  for (const event of events) {
+    console.log(JSON.stringify({
+      type: 'Task0EventPersisted',
+      sourceEventId: event.sourceEventId || null,
+      correlationId: event.correlationId || null,
+      sourceTimestampMs: event.timestamp,
+      persistedAtMs,
+      service: event.service || 'unknown',
+      incidentId,
+    }));
+  }
+}
+
+async function emitPersistenceExhaustion(): Promise<void> {
+  try {
+    await getCloudWatchClient().send(new PutMetricDataCommand({
+      Namespace: 'Ouija/Ingestion',
+      MetricData: [{
+        MetricName: 'PersistenceRetryExhausted',
+        Value: 1,
+        Unit: 'Count',
+        Dimensions: [{ Name: 'FunctionName', Value: 'ouija-ingest-fn' }],
+      }],
+    }));
+  } catch (error) {
+    console.error('Failed to publish PersistenceRetryExhausted metric:', error);
+  }
 }
 
 function normalizeTimestamp(ts: unknown): number {
@@ -159,65 +210,111 @@ function getWindowStart(tsMs: number): number {
   return tsMs - (tsMs % windowMs);
 }
 
-/**
- * Write incident to DynamoDB with conditional put or update
- */
+export class IncidentConflictError extends Error {
+  readonly name = 'IncidentConflictError';
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+async function readIncident(pk: string, sk: string): Promise<Incident | undefined> {
+  const response = await getDdbDocClient().send(new GetCommand({
+    TableName: process.env.INCIDENTS_TABLE_NAME,
+    Key: { pk, sk },
+    ConsistentRead: true,
+  }));
+  return response.Item as Incident | undefined;
+}
+
+function processedIds(incident: Incident): Set<string> {
+  const ids = new Set(incident.processedSourceEventIds || []);
+  for (const event of incident.events || []) ids.add(sourceEventIdentity(event));
+  return ids;
+}
+
 async function putOrUpdateIncident(events: ParsedLogEvent[]): Promise<void> {
   const service = events[0].service || 'unknown';
   const windowStart = getWindowStart(events[0].timestamp);
   const pk = `${service}#${windowStart}`;
   const sk = `incident-${windowStart}`;
-  
-  const timestamps = events.map(e => e.timestamp);
-  const firstSeen = new Date(Math.min(...timestamps)).toISOString();
-  const lastSeen = new Date(Math.max(...timestamps)).toISOString();
-  
-  const params = {
-    TableName: process.env.INCIDENTS_TABLE_NAME,
-    Item: {
-      pk,
-      sk,
-      service,
-      firstSeen,
-      lastSeen,
-      status: 'new',
-      events: events.slice(0, MAX_EVENTS_PER_INCIDENT),
-      version: 1,
-    } as Incident,
-    ConditionExpression: 'attribute_not_exists(pk)',
-    ReturnValues: 'NONE' as const,
-  };
-  
-  try {
-    await getDdbDocClient().send(new PutCommand(params));
-    console.log(`Created incident: ${pk}#${sk}`);
-  } catch (err: any) {
-    if (err.name === 'ConditionalCheckFailedException') {
-      // Incident exists, update it
-      const updateParams = {
+  const incident = await readIncident(pk, sk);
+
+  if (!incident) {
+    try {
+      await getDdbDocClient().send(new PutCommand({
         TableName: process.env.INCIDENTS_TABLE_NAME,
-        Key: { pk, sk },
-        UpdateExpression: 'SET #events = list_append(#events, :newEvents), lastSeen = :lastSeen, #ver = if_not_exists(#ver, :zero) + :inc',
-        ExpressionAttributeNames: {
-          '#events': 'events',
-          '#ver': 'version',
+        Item: {
+          pk,
+          sk,
+          service,
+          firstSeen: new Date(Math.min(...events.map(event => event.timestamp))).toISOString(),
+          lastSeen: new Date(Math.max(...events.map(event => event.timestamp))).toISOString(),
+          status: 'new',
+          events,
+          version: 1,
+          processedSourceEventIds: new Set(events.map(sourceEventIdentity)),
         },
-        ExpressionAttributeValues: {
-          ':newEvents': events.slice(0, MAX_EVENTS_PER_INCIDENT),
-          ':lastSeen': lastSeen,
-          ':inc': 1,
-          ':zero': 0,
-        },
-        ConditionExpression: 'attribute_exists(pk)',
-        ReturnValues: 'NONE' as const,
-      };
-      
-      await getDdbDocClient().send(new UpdateCommand(updateParams));
-      console.log(`Updated incident: ${pk}#${sk}`);
-    } else {
-      throw err;
+        ConditionExpression: 'attribute_not_exists(pk)',
+        ReturnValues: 'NONE',
+      }));
+      console.log(`Created incident: ${pk}#${sk}`);
+      emitTask0EventPersisted(events);
+      return;
+    } catch (error) {
+      if ((error as { name?: string }).name !== 'ConditionalCheckFailedException') throw error;
     }
+    const concurrentIncident = await readIncident(pk, sk);
+    if (!concurrentIncident) throw new IncidentConflictError('Incident changed during persistence');
+    await updateExistingIncident(concurrentIncident, events);
+    return;
   }
+
+  await updateExistingIncident(incident, events);
+}
+
+async function updateExistingIncident(incident: Incident, events: ParsedLogEvent[]): Promise<void> {
+  const existingIds = processedIds(incident);
+  const newEvents = events.filter(event => !existingIds.has(sourceEventIdentity(event)));
+  if (newEvents.length === 0) {
+    console.log(`Skipped already processed incident group: ${incident.pk}#${incident.sk}`);
+    return;
+  }
+
+  const version = typeof incident.version === 'number' ? incident.version : 0;
+  const remainingCapacity = Math.max(0, MAX_EVENTS_PER_INCIDENT - (incident.events || []).length);
+  const storedNewEvents = newEvents.slice(0, remainingCapacity);
+  const allSourceIds = [...existingIds, ...newEvents.map(sourceEventIdentity)];
+  const newEventsByTimestamp = [...(incident.events || []), ...storedNewEvents];
+
+  try {
+    await getDdbDocClient().send(new UpdateCommand({
+      TableName: process.env.INCIDENTS_TABLE_NAME,
+      Key: { pk: incident.pk, sk: incident.sk },
+      UpdateExpression: 'SET #events = :allEvents, #processed = :processed, lastSeen = :lastSeen, #ver = :nextVersion',
+      ExpressionAttributeNames: {
+        '#events': 'events',
+        '#processed': 'processedSourceEventIds',
+        '#ver': 'version',
+      },
+      ExpressionAttributeValues: {
+        ':allEvents': newEventsByTimestamp,
+        ':processed': new Set(allSourceIds),
+        ':lastSeen': new Date(Math.max(...newEvents.map(event => event.timestamp), ...((incident.events || []).map(event => event.timestamp)))).toISOString(),
+        ':nextVersion': version + 1,
+        ':expectedVersion': version,
+      },
+      ConditionExpression: 'attribute_exists(pk) AND #ver = :expectedVersion',
+      ReturnValues: 'NONE',
+    }));
+  } catch (error) {
+    if ((error as { name?: string }).name === 'ConditionalCheckFailedException') {
+      throw new IncidentConflictError('Incident version changed during persistence');
+    }
+    throw error;
+  }
+
+  console.log(`Updated incident: ${incident.pk}#${incident.sk}`);
+  emitTask0EventPersisted(newEvents);
 }
 
 /**
@@ -237,7 +334,7 @@ export async function handler(event: CloudWatchLog, _context?: Context): Promise
   
   // Parse the log data
   let logData: {
-    logEvents?: Array<{ timestamp: number; message: string }>;
+    logEvents?: Array<{ id: string; timestamp: number; message: string }>;
   };
   try {
     logData = JSON.parse(jsonString);
@@ -250,6 +347,7 @@ export async function handler(event: CloudWatchLog, _context?: Context): Promise
   const logEvents: ParsedLogEvent[] = [];
   for (const logEvent of logData.logEvents || []) {
     const parsed = parseLine(logEvent.message, logEvent.timestamp);
+    parsed.sourceEventId = logEvent.id;
     logEvents.push(parsed);
   }
   
@@ -281,6 +379,7 @@ export async function handler(event: CloudWatchLog, _context?: Context): Promise
       } catch (err) {
         if (attempt === MAX_RETRIES) {
           console.error(`Failed to commit after ${MAX_RETRIES + 1} attempts:`, err);
+          await emitPersistenceExhaustion();
           throw err;
         }
         const delayMs = BASE_BACKOFF_MS * (attempt + 1);
