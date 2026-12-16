@@ -14,7 +14,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT / 'deliverables'
-INPUT_DIR = OUTPUT_DIR / 'input'
+INPUT_DIR = OUTPUT_DIR
 OUTPUT_FILE = OUTPUT_DIR / 'final output 1.json'
 ZIP_FILE = ROOT / 'Deliverables.zip'
 MEASURED_FILE = ROOT / 'task0-evidence/phase4/measured-results.json'
@@ -105,24 +105,28 @@ def main() -> None:
     if not all(path.is_file() for path in required_inputs):
         raise SystemExit('Run generate-deliverables.sh first to create AWS metadata inputs')
 
+    # Materialize every source as a sibling of the final output, not under input/.
+    # This makes the on-disk deliverables directory match the ZIP exactly.
+    for index, source in enumerate(source_files, start=4):
+        (INPUT_DIR / f'input {index}.json').write_bytes((ROOT / source).read_bytes())
+    build_input_manifest(source_files)
+
     with zipfile.ZipFile(ZIP_FILE, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in required_inputs:
             archive.write(path, path.relative_to(ROOT).as_posix())
         for index, source in enumerate(source_files, start=4):
-            archive.write(ROOT / source, f'deliverables/input/input {index}.json')
+            archive.write(ROOT / source, f'deliverables/input {index}.json')
         archive.write(OUTPUT_FILE, OUTPUT_FILE.relative_to(ROOT).as_posix())
+        archive.write(INPUT_DIR / 'source-manifest.json', 'deliverables/source-manifest.json')
 
     with zipfile.ZipFile(ZIP_FILE) as archive:
         assert archive.testzip() is None
         entries = archive.namelist()
         assert 'deliverables/final output 1.json' in entries
         assert 'deliverables/output 1.json' not in entries
+        assert not any(name.startswith('deliverables/input/') for name in entries)
         for index, source in enumerate(source_files, start=4):
-            assert f'deliverables/input/input {index}.json' in entries, source
-
-    build_input_manifest(source_files)
-    with zipfile.ZipFile(ZIP_FILE, 'a', compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.write(INPUT_DIR / 'source-manifest.json', 'deliverables/input/source-manifest.json')
+            assert f'deliverables/input {index}.json' in entries, source
 
     print(f'Created {ZIP_FILE}')
     print(f'Packaged {len(source_files)} source files as input 4 through input {len(source_files) + 3}')

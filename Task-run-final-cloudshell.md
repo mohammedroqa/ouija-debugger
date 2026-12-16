@@ -438,7 +438,9 @@ python3 reconcile_task0_run.py --details | tee task0-evidence/phase4/healthy-rec
 
 ## 9. Generate and inspect the evidence package
 
-The generator creates a template on its first run. Fill it only from actual measurements and run references. A real GitHub Actions URL requires an actual workflow deployment; local CDK deployment does not supply one.
+The generator collects live AWS metadata by default. If credentials are unavailable but the saved deployment metadata and measured evidence have already been validated, use `OFFLINE_PACKAGING=true` explicitly. This preserves those values and records `packagingMode=offline-preserved-deployment-metadata`; it does not claim a fresh AWS check or rerun experiments.
+
+All numbered inputs, `source-manifest.json`, and `final output 1.json` are placed directly under `deliverables/`. The ZIP contains that same flat layout, with no `deliverables/input/` folder.
 
 ```bash
 # Generate the required inputs and initial result template.
@@ -459,18 +461,21 @@ python3 -m json.tool "deliverables/final output 1.json" >/dev/null
 # If evidence is intentionally incomplete, set this explicitly, not silently.
 # Measured results, run IDs, and the decision remain mandatory.
 export ALLOW_INCOMPLETE_EVIDENCE=true
+# Only when live AWS metadata cannot be refreshed, explicitly preserve the
+# previously validated deployment metadata instead of querying AWS.
+export OFFLINE_PACKAGING=true
 ./generate-deliverables.sh
 
 # Test ZIP integrity and verify the required entries.
 unzip -t Deliverables.zip
 unzip -l Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
-  -e 'deliverables/input/input 1.json' \
-  -e 'deliverables/input/input 2.json' \
-  -e 'deliverables/input/input 3.json' \
+  -e 'deliverables/input 1.json' \
+  -e 'deliverables/input 2.json' \
+  -e 'deliverables/input 3.json' \
   -e 'deliverables/final output 1.json'
-if unzip -Z1 Deliverables.zip | grep -Fxq 'deliverables/output 1.json'; then
-  printf 'ERROR: obsolete output 1.json filename found\n' >&2
+if unzip -Z1 Deliverables.zip | grep -Eq '^deliverables/input/'; then
+  printf 'ERROR: inputs must be directly under deliverables/\n' >&2
   exit 1
 fi
 
@@ -478,22 +483,21 @@ fi
 unzip -p Deliverables.zip 'deliverables/final output 1.json' | python3 -m json.tool
 
 # Map each sequential input JSON back to its original source file.
-unzip -p Deliverables.zip 'deliverables/input/source-manifest.json' | python3 -m json.tool
+unzip -p Deliverables.zip 'deliverables/source-manifest.json' | python3 -m json.tool
 ```
 
 Required archive layout (the number of source inputs varies by repository revision):
 
 ```text
 deliverables/
-├── input/
-│   ├── input 1.json       # AWS account, Region, and acceptance requirements
-│   ├── input 2.json       # Live deployment configuration
-│   ├── input 3.json       # Workload and recovery test design
-│   ├── input 4.json       # First application source file
-│   ├── ...                # Additional .py, .sh, .ts, and runbook files
-│   ├── input N.json       # Last application source file
-│   └── source-manifest.json # Maps each numbered input to its source path
-└── final output 1.json    # All measured Phase 4 results and final decision
+├── input 1.json         # AWS account, Region, and acceptance requirements
+├── input 2.json         # Live deployment configuration
+├── input 3.json         # Workload and recovery test design
+├── input 4.json         # First application source file
+├── ...                  # Additional .py, .sh, .ts, and runbook files
+├── input N.json         # Last application source file
+├── source-manifest.json # Maps each numbered input to its source path
+└── final output 1.json  # All measured Phase 4 results and final decision
 ```
 
 ## 10. Preserve and download the evidence

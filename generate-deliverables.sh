@@ -26,7 +26,7 @@ PROJECT_DIR="${PROJECT_DIR:-$(pwd)}"
 REGION="${REGION:-af-south-1}"
 STACK_NAME="${STACK_NAME:-OuijaStack}"
 OUTPUT_DIR="$PROJECT_DIR/deliverables"
-INPUT_DIR="$OUTPUT_DIR/input"
+INPUT_DIR="$OUTPUT_DIR"
 OUTPUT_FILE="$OUTPUT_DIR/final output 1.json"  # Final evidence report
 ZIP_FILE="$PROJECT_DIR/Deliverables.zip"
 ZIP_TMP="$PROJECT_DIR/Deliverables.tmp.zip"
@@ -41,6 +41,16 @@ narrate "I move into the local repository root and confirm that the expected pro
 cd "$PROJECT_DIR" || fail "Could not enter PROJECT_DIR: $PROJECT_DIR"
 [[ -f package.json ]] || fail "package.json was not found. Set PROJECT_DIR to the Ouija repository root."
 mkdir -p "$INPUT_DIR"
+# Migrate metadata from the old nested layout without deleting any input.
+if [[ -d "$OUTPUT_DIR/input" ]]; then
+  for legacy_input in "$OUTPUT_DIR/input"/*; do
+    [[ -f "$legacy_input" ]] || continue
+    destination="$OUTPUT_DIR/$(basename "$legacy_input")"
+    [[ ! -e "$destination" ]] || fail "Refusing to overwrite $destination during input layout migration."
+    mv "$legacy_input" "$destination"
+  done
+  rmdir "$OUTPUT_DIR/input"
+fi
 
 narrate "I check for AWS CLI, jq, zip, unzip, and Python 3 in this terminal. AWS CLI retrieves the deployed account and resource values, jq creates and updates structured JSON safely, Python validates JSON syntax, and ZIP tools build and inspect the final archive."
 for command_name in aws jq zip unzip python3; do
@@ -48,6 +58,14 @@ for command_name in aws jq zip unzip python3; do
 done
 
 narrate "I ask AWS STS for the account authenticated in this terminal, then read the ApiUrl output from OuijaStack in the selected Region. This makes the final evidence refer to the actual deployment rather than a copied account ID or guessed API URL."
+if [[ "${OFFLINE_PACKAGING:-false}" == true ]]; then
+  narrate "Offline packaging is explicitly enabled. I preserve the existing AWS metadata and measured results; this does not revalidate live AWS state."
+  for metadata_file in "$INPUT_DIR/input 1.json" "$INPUT_DIR/input 2.json" "$INPUT_DIR/input 3.json" "$OUTPUT_FILE"; do
+    [[ -f "$metadata_file" ]] || fail "Offline packaging requires existing metadata: $metadata_file"
+  done
+  ACCOUNT_ID="$(jq -r '.accountId' "$INPUT_DIR/input 1.json")"
+  API_URL="$(jq -r '.apiUrl' "$INPUT_DIR/input 2.json")"
+else
 ACCOUNT_ID="$(aws sts get-caller-identity --region "$REGION" --query 'Account' --output text)"
 API_URL="$(aws cloudformation describe-stacks \
   --stack-name "$STACK_NAME" \
@@ -85,6 +103,7 @@ TABLE_CONFIG="$(aws dynamodb describe-table \
   --region "$REGION" \
   --query 'Table.{tableName:TableName,status:TableStatus,tableArn:TableArn,billingMode:BillingModeSummary.BillingMode,keySchema:KeySchema}' \
   --output json)"
+fi
 
 RUN_ID="task-0-$(date -u +%Y%m%dT%H%M%SZ)"
 TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -112,7 +131,8 @@ if [[ -f "$OUTPUT_FILE" ]] && ! jq -e '(.results.baseline != null) and (.results
   OUTPUT_TEMPLATE_CREATED=true
 fi
 
-narrate "I generate input 1.json inside deliverables/input. It records the verified project identity, AWS account and Region, primary ingestion path, and the acceptance limits that guide the four phases. These are requirements, not claims that the tests have passed."
+if [[ "${OFFLINE_PACKAGING:-false}" != true ]]; then
+  narrate "I generate input 1.json beside the final output in deliverables/. It records the verified project identity, AWS account and Region, primary ingestion path, and the acceptance limits that guide the four phases. These are requirements, not claims that the tests have passed."
 jq -n \
   --arg project "ouija-debugger" \
   --arg task "Task 0" \
@@ -191,6 +211,9 @@ jq -n '{
     }
   }
 }' > "$INPUT_DIR/input 3.json"
+else
+  narrate "I preserve the three existing deployment metadata inputs in offline mode."
+fi
 
 # Remove obsolete hyphenated input aliases after generating the new filenames.
 rm -f "$INPUT_DIR/input-1.json" "$INPUT_DIR/input-2.json" "$INPUT_DIR/input-3.json"
@@ -290,6 +313,13 @@ if [[ ! -f "$OUTPUT_FILE" ]]; then
     }' > "$OUTPUT_FILE"
   OUTPUT_TEMPLATE_CREATED=true
 else
+  if [[ "${OFFLINE_PACKAGING:-false}" == true ]]; then
+    narrate "I preserve the previously collected deployment metadata in offline mode and refresh the report only from the saved measured results."
+    jq --arg timestamp "$TIMESTAMP" \
+      '.metadataUpdatedAt = $timestamp | .packagingMode = "offline-preserved-deployment-metadata"' \
+      "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
+    mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
+  else
   narrate "I found an existing final output 1.json, so I preserve its measured results and decision. I update only the deployment metadata from the live AWS account and stack, leaving the experiment results untouched."
   jq --arg timestamp "$TIMESTAMP" \
     --arg stackName "$STACK_NAME" \
@@ -310,6 +340,7 @@ else
      | .metadataUpdatedAt = $timestamp' \
     "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
   mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
+  fi
 fi
 
 if [[ -f "$PROJECT_DIR/task0-evidence/phase4/measured-results.json" ]]; then
@@ -417,12 +448,15 @@ zip -r "$ZIP_TMP" deliverables/ >/dev/null
 narrate "I test the temporary ZIP archive and verify that all three input files and final output 1.json are inside it. Only after the archive passes these checks do I move it to the final Deliverables.zip name."
 unzip -t "$ZIP_TMP"
 for required_entry in \
-  "deliverables/input/input 1.json" \
-  "deliverables/input/input 2.json" \
-  "deliverables/input/input 3.json" \
+  "deliverables/input 1.json" \
+  "deliverables/input 2.json" \
+  "deliverables/input 3.json" \
   "deliverables/final output 1.json"; do
   unzip -Z1 "$ZIP_TMP" | grep -Fxq "$required_entry" || fail "Archive is missing required file: $required_entry"
 done
+if unzip -Z1 "$ZIP_TMP" | grep -Eq '^deliverables/input/'; then
+  fail 'Inputs must be directly under deliverables/, not deliverables/input/.'
+fi
 mv "$ZIP_TMP" "$ZIP_FILE"
 
 printf '\n==========================================\n'
@@ -431,5 +465,16 @@ printf '==========================================\n'
 printf 'Account: %s\nRegion: %s\nStack: %s\nAPI URL: %s\nArchive: %s\n' \
   "$ACCOUNT_ID" "$REGION" "$STACK_NAME" "$API_URL" "$ZIP_FILE"
 unzip -l "$ZIP_FILE"
+
+# Add every maintained source input beside the final report and manifest.
+# The Python packager replaces this metadata-only ZIP with the complete archive.
+python3 package_deliverables.py
+unzip -t "$ZIP_FILE" >/dev/null
+if unzip -Z1 "$ZIP_FILE" | grep -Eq '^deliverables/input/'; then
+  fail 'Complete archive contains a forbidden nested input directory.'
+fi
+printf 'Complete archive contains %s numbered inputs plus the final report.\\n' \
+  "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^deliverables/input [0-9]+\\.json$')"
+unzip -Z1 "$ZIP_FILE"
 
 narrate "The final archive has passed JSON validation, required-file checks, and ZIP integrity testing. Review the archived final output 1.json one last time to ensure the figures match the saved reconciliation, latency, alarm, SNS, GitHub, and cost evidence before submitting Deliverables.zip."
