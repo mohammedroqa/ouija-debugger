@@ -64,6 +64,15 @@ export QUEUE_URL="https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest
 export CDK_DEFAULT_REGION="$AWS_REGION"
 export CDK_DEFAULT_ACCOUNT="$ACCOUNT_ID"
 printf 'Account: %s\nSource: %s\nIngest: %s\nRole: %s\nTable: %s\n' \
+  "$ACCOUNT_ID" "$LOG_GROUP" "$INGEST_LOG_GROUP" "$ROLE_NAME" "$TABLE_ARN"
+
+for value in ACCOUNT_ID ROLE_NAME LOG_GROUP INGEST_LOG_GROUP TABLE_ARN QUEUE_URL; do
+  [[ -n "${!value}" && "${!value}" != None ]] || {
+    printf 'Unresolved resource: %s\n' "$value" >&2
+    exit 1
+  }
+done
+```
 
 ## 3. Build, deploy, and run setup smoke checks once
 
@@ -228,22 +237,36 @@ done
 
 When source and deployment have not changed, reuse already measured final reports. Validate their run IDs and 100-observation counts before use. A maximum over 2,000 ms is a measured failure, not a command that must return zero.
 
+First verify that the evidence is actually present in this CloudShell. If it is absent or its deployment/code differs, follow the **measurement and packaging steps in `Task-run-final-cloudshell.md` instead of the reuse commands below**.
+
 ```bash
 cd "$PROJECT_DIR"
 "$PYTHON" - <<'PY'
 import json
 from pathlib import Path
 root = Path('task0-evidence/phase4')
-for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json', 'b-final-reconciliation.json'):
-    report = json.loads((root / name).read_text())
-    print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
+required = [
+    root / name for name in (
+        'measured-results.json', 'cost-estimate.json',
+        'baseline-final-reconciliation.json',
+        'a-final-reconciliation.json', 'b-final-reconciliation.json',
+        'latency-a-report.json', 'latency-b-report.json',
+    )
+]
+for path in required:
+    if not path.is_file():
+        raise SystemExit(f'Missing reusable evidence: {path}; use the full measurement steps')
 for name in ('latency-a-report.json', 'latency-b-report.json'):
     report = json.loads((root / name).read_text())
     assert report['observations'] == 100, report
     print(name, report['runId'], 'maxMs=', report['maxMs'], 'passes=', report['maxMs'] < 2000)
+for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json', 'b-final-reconciliation.json'):
+    report = json.loads((root / name).read_text())
+    print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
 PY
 
 # Refresh duration and cost inputs only when a new healthy sample justifies it.
+# An empty Datapoints list is not a valid cost input.
 aws cloudwatch get-metric-statistics \
   --namespace AWS/Lambda --metric-name Duration \
   --dimensions Name=FunctionName,Value="$INGEST_FN" \
@@ -260,8 +283,48 @@ If the duration query returns no datapoints, query the actual healthy sample's t
 
 Write `task0-evidence/phase4/measured-results.json` only from the selected evidence set. Preserve the actual decision (`candidateA`, `candidateB`, or `neither`) and open items. Do not replace final run IDs with smoke-test IDs or claim the 100-event baseline proves the official workload.
 
+A fresh clone does not contain ignored `task0-evidence/phase*/` or `deliverables/` files. Before continuing, either upload and extract your previously validated evidence archive into `$PROJECT_DIR`, or complete the measurement steps in `Task-run-final-cloudshell.md`. The following checks make that prerequisite explicit.
+
 ```bash
 cd "$PROJECT_DIR"
+mkdir -p task0-evidence/phase4
+
+# Publish one healthy event before final evidence validation.
+TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy "$PYTHON" publish_task0_events.py \
+  > task0-evidence/phase4/healthy-publisher.json
+export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
+export LOG_STREAM="$RUN_ID"
+"$PYTHON" reconcile_task0_run.py --details > task0-evidence/phase4/healthy-reconciliation.json
+"$PYTHON" - task0-evidence/phase4/healthy-reconciliation.json <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert report['sourceEvents'] == 1, report
+assert report['persistedUniqueEvents'] == 1, report
+assert report['missingCount'] == 0, report
+assert report['duplicateIdCount'] == 0, report
+assert report['wrongGroupCount'] == 0, report
+print('Healthy source path verified:', report['runId'])
+PY
+
+for required in \
+  task0-evidence/phase4/measured-results.json \
+  task0-evidence/phase4/baseline-final-reconciliation.json \
+  task0-evidence/phase4/a-final-reconciliation.json \
+  task0-evidence/phase4/b-final-reconciliation.json \
+  task0-evidence/phase4/latency-a-report.json \
+  task0-evidence/phase4/latency-b-report.json \
+  task0-evidence/phase4/cost-estimate.json \
+  task0-evidence/phase4/healthy-reconciliation.json \
+  task0-evidence/phase3/alarm-after-failure.json \
+  task0-evidence/phase3/alarm-history.json; do
+  [[ -f "$required" ]] || {
+    printf 'Missing required final evidence: %s\n' "$required" >&2
+    printf 'Supply the validated evidence archive or complete the original measurement steps.\n' >&2
+    exit 1
+  }
+done
+
 for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
   task0-evidence/phase4/latency-{a,b}-report.json \
   task0-evidence/phase4/cost-estimate.json; do
@@ -278,13 +341,7 @@ aws lambda get-function-configuration --function-name "$INGEST_FN" \
 aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query Table.TableStatus --output text
 aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
   --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
-
-# One healthy event confirms the normal source path after all experiments.
-TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy "$PYTHON" publish_task0_events.py \
-  > task0-evidence/phase4/healthy-publisher.json
-export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
-export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
-export LOG_STREAM="$RUN_ID"
+```
 
 ## 9. Generate and verify Deliverables.zip
 
