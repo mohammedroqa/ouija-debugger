@@ -9,6 +9,22 @@ import sys
 from typing import Any
 
 
+def expected_exhaustion_count(record: dict[str, Any]) -> int:
+    """Count expected failures using actual service boundaries in each batch."""
+    total = int(record['publishedEvents'])
+    batch_size = int(record['batchSize'])
+    group_size = int(record['eventsPerService'])
+    batches = (total + batch_size - 1) // batch_size
+    groups = 0
+    for batch in range(batches):
+        start = batch * batch_size
+        end = min(start + batch_size, total)
+        first_service = start // group_size
+        last_service = (end - 1) // group_size
+        groups += last_service - first_service + 1
+    return 3 * groups
+
+
 def source_event_count(log_group: str, stream: str, logs_client: Any) -> int:
     """Count every source event, including every CloudWatch Logs result page."""
     paginator = logs_client.get_paginator('filter_log_events')
@@ -89,6 +105,8 @@ def main() -> int:
     source.add_argument('log_group')
     source.add_argument('stream')
     source.add_argument('expected', type=int)
+    expected = subcommands.add_parser('expected-exhaustions')
+    expected.add_argument('path')
     wait_denied = subcommands.add_parser('wait-access-denied')
     wait_denied.add_argument('start_ms', type=int)
     wait_denied.add_argument('path')
@@ -132,7 +150,9 @@ def main() -> int:
         return 0
     with open(args.path, encoding='utf-8') as stream:
         record = json.load(stream)
-    if args.command == 'reconciliation':
+    if args.command == 'expected-exhaustions':
+        print(expected_exhaustion_count(record))
+    elif args.command == 'reconciliation':
         complete_reconciliation(record, args.expected)
     else:
         validate_publisher_record(record, args.expected)

@@ -164,6 +164,7 @@ publish_run "$RUN_LABEL_BASELINE" "$EVENT_COUNT" baseline-publisher.json
 wait_for_source_count "$LOG_GROUP" "$LOG_STREAM" "$EVENT_COUNT"
 BASELINE_RUN_ID="$RUN_ID"
 BASELINE_LOG_STREAM="$LOG_STREAM"
+set_expected_exhaustions
 wait_quiet
 printf 'Canary and baseline retry cycles completed; collecting evidence.\n'
 END_MS=$(date -u +%s%3N)

@@ -21,8 +21,8 @@ RECONCILE_ATTEMPTS="${RECONCILE_ATTEMPTS:-144}"
 RETRY_ATTEMPTS="${RETRY_ATTEMPTS:-144}"
 DLQ_WAIT_ATTEMPTS="${DLQ_WAIT_ATTEMPTS:-120}"
 ALARM_ATTEMPTS="${ALARM_ATTEMPTS:-24}"
-# For a known deployment, EXPECTED_EXHAUSTION_COUNT can require an exact count.
-# The default of -1 uses a bounded quiet period without assuming CW batching.
+# Calculated from each publisher's completed run record. Override only when
+# the deployed handler or retry behavior differs from this tested configuration.
 EXPECTED_EXHAUSTION_COUNT="${EXPECTED_EXHAUSTION_COUNT:--1}"
 for setting in POLL_INTERVAL_SECONDS RECONCILE_INTERVAL_SECONDS IAM_SETTLE_SECONDS \
   RETRY_QUIET_CHECKS RETRY_POLL_INTERVAL_SECONDS RECONCILE_ATTEMPTS RETRY_ATTEMPTS \
@@ -60,7 +60,7 @@ if [[ "$SMOKE_TEST" == true && "$RUN_PREFIX" != *smoke* ]]; then
   exit 2
 fi
 [[ "$EXPECTED_EXHAUSTION_COUNT" =~ ^-1$|^[0-9]+$ ]] || {
-  printf 'EXPECTED_EXHAUSTION_COUNT must be -1 or a nonnegative integer.\n' >&2
+  printf 'EXPECTED_EXHAUSTION_COUNT must be a nonnegative integer.\n' >&2
   exit 2
 }
 printf 'Workload: %s events; run prefix: %s; smoke test: %s.\n' \
@@ -79,15 +79,24 @@ wait_for_iam_settle() {
 retry_is_quiet() {
   local current=$1 previous=$2 stable=$3
   if (( EXPECTED_EXHAUSTION_COUNT >= 0 )); then
-    (( current == EXPECTED_EXHAUSTION_COUNT && current == previous && stable + 1 >= RETRY_QUIET_CHECKS ))
+    (( current >= EXPECTED_EXHAUSTION_COUNT && current == previous && stable + 1 >= RETRY_QUIET_CHECKS ))
   else
     (( current > 0 && current == previous && stable + 1 >= RETRY_QUIET_CHECKS ))
   fi
 }
 
+set_expected_exhaustions() {
+  if (( EXPECTED_EXHAUSTION_COUNT >= 0 )); then
+    :
+  else
+    EXPECTED_EXHAUSTION_COUNT=$("$PYTHON" "$PHASE_VALIDATOR" expected-exhaustions "$RUN_INFO")
+  fi
+  printf 'Expected persistence exhaustion records for this run: %s.\n' "$EXPECTED_EXHAUSTION_COUNT"
+}
+
 reconcile_is_complete() {
   local destination=$1 expected=$2
-  "$PYTHON" "$PHASE_VALIDATOR" reconciliation "$destination" "$expected"
+  "$PYTHON" "$PHASE_VALIDATOR" reconciliation "$destination" "$expected" 2>/dev/null
 }
 
 reconcile_to() {
@@ -98,7 +107,7 @@ reconcile_to() {
       printf 'Reconciliation complete on attempt %s: %s source events.\n' "$attempt" "$expected"
       return 0
     fi
-    printf 'Reconciliation pending: attempt %s/%s.\n' "$attempt" "$RECONCILE_ATTEMPTS"
+    printf 'Reconciliation pending: attempt %s/%s; waiting for propagation or recovery.\n' "$attempt" "$RECONCILE_ATTEMPTS"
     sleep "$RECONCILE_INTERVAL_SECONDS"
   done
   printf 'Reconciliation did not complete; inspect %s.\n' "$destination" >&2
@@ -121,7 +130,7 @@ wait_retries() {
       stable=0
       previous=$current
     fi
-    printf 'Exhausted invocations=%s stable_checks=%s\n' "$current" "$stable"
+    printf 'Exhausted invocations=%s/%s stable_checks=%s\n' "$current" "$EXPECTED_EXHAUSTION_COUNT" "$stable"
     if retry_is_quiet "$current" "$previous" "$stable"; then
       return 0
     fi

@@ -10,7 +10,7 @@ export INGEST_FN=ouija-ingest-fn TABLE_NAME=ouija-incidents
 export LOG_GROUP=OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
 export INGEST_LOG_GROUP=OuijaStack-IngestLogs7327CBDC-GQ4pzn7kfACy
 export POLICY_NAME=Task0-Temporary-DynamoDB-Write-Deny
-export QUEUE_URL="${QUEUE_URL:-https://sqs.af-south-1.amazonaws.com/321604617694/ouija-ingest-dlq}"
+export QUEUE_URL="${QUEUE_URL:-}"
 cd "$PROJECT_DIR"
 # shellcheck source=lib-phase-common.sh
 source "$PROJECT_DIR/task0-evidence/lib-phase-common.sh"
@@ -24,6 +24,7 @@ mkdir -p "$EVIDENCE_DIR"
 export EVIDENCE_ROOT EVIDENCE_DIR
 printf 'Evidence directory: %s\n' "$EVIDENCE_DIR"
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+export QUEUE_URL="${QUEUE_URL:-https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest-dlq}"
 ROLE_ARN=$(aws lambda get-function-configuration --function-name "$INGEST_FN" --query Role --output text)
 ROLE_NAME="${ROLE_ARN##*/}"
 TABLE_ARN=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query Table.TableArn --output text)
@@ -75,17 +76,27 @@ cp "$RUN_INFO" "$EVIDENCE_DIR/candidate-a-run-info.json"
 manifest=$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest"])' "$RUN_INFO")
 cp "$manifest" "$EVIDENCE_DIR/candidate-a-expected-events.csv"
 wait_for_source_count "$LOG_GROUP" "$LOG_STREAM" "$EVENT_COUNT"
-wait_retries
-require_access_denied "$CANDIDATE_START_MS" "$EVIDENCE_DIR/access-denied.json"
-printf 'Waiting for retained messages to reach the DLQ.\n'
+set_expected_exhaustions
+EXPECTED_DLQ_MESSAGES=$(( (EVENT_COUNT + 499) / 500 ))
+printf 'Waiting for %s expected exhaustion records and %s DLQ messages.\n' \
+  "$EXPECTED_EXHAUSTION_COUNT" "$EXPECTED_DLQ_MESSAGES"
 for ((attempt = 1; attempt <= DLQ_WAIT_ATTEMPTS; attempt++)); do
+  current=$("$PYTHON" "$EVIDENCE_ROOT/count-retry-exhaustions.py" "$CANDIDATE_START_MS")
+  [[ "$current" =~ ^[0-9]+$ ]] || { printf 'Invalid exhaustion count.\n' >&2; exit 1; }
   aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --output json > "$EVIDENCE_DIR/queue-before-replay.json"
   count=$("$PYTHON" -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["Attributes"]["ApproximateNumberOfMessages"]))' "$EVIDENCE_DIR/queue-before-replay.json")
-  ((count>0)) && break
-  printf 'DLQ delivery pending: attempt %s/%s.\n' "$attempt" "$DLQ_WAIT_ATTEMPTS"
+  printf 'DLQ readiness: batches=%s/%s; messages=%s/%s; attempt=%s/%s.\n' \
+    "$current" "$EXPECTED_EXHAUSTION_COUNT" "$count" "$EXPECTED_DLQ_MESSAGES" "$attempt" "$DLQ_WAIT_ATTEMPTS"
+  if (( current >= EXPECTED_EXHAUSTION_COUNT && count >= EXPECTED_DLQ_MESSAGES )); then
+    break
+  fi
   sleep "$POLL_INTERVAL_SECONDS"
 done
-((count>0)) || { printf 'No DLQ messages arrived.\n' >&2; exit 1; }
+(( current >= EXPECTED_EXHAUSTION_COUNT && count >= EXPECTED_DLQ_MESSAGES )) || {
+  printf 'Retry/DLQ delivery did not complete; leaving messages retained for inspection.\n' >&2
+  exit 1
+}
+require_access_denied "$CANDIDATE_START_MS" "$EVIDENCE_DIR/access-denied.json"
 cat "$EVIDENCE_DIR/queue-before-replay.json"
 RECOVERY_START_MS=$(date -u +%s%3N)
 remove_deny
@@ -99,6 +110,10 @@ END_EPOCH=$(($(date -u +%s)+120))
 aws cloudwatch get-metric-statistics --namespace AWS/Lambda --metric-name DeadLetterErrors --dimensions Name=FunctionName,Value="$INGEST_FN" --start-time "$START_EPOCH" --end-time "$END_EPOCH" --period 60 --statistics Sum --output json > "$EVIDENCE_DIR/dead-letter-errors.json"
 RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" replay_task0_dlq.py > "$EVIDENCE_DIR/replay.log" 2>&1
 cat "$EVIDENCE_DIR/replay.log"
+# Drain messages that became visible after the first replay pass, without
+# repeating the intentional duplicate challenge.
+RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" replay_task0_dlq.py --skip-duplicate-test > "$EVIDENCE_DIR/replay-drain.log" 2>&1
+cat "$EVIDENCE_DIR/replay-drain.log"
 RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE"
 reconcile_to "$EVIDENCE_DIR/after-replay.json" "$EVENT_COUNT"
 aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --output json > "$EVIDENCE_DIR/queue-after-replay.json"

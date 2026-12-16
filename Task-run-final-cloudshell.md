@@ -151,7 +151,23 @@ EVENT_COUNT=1000 PYTHON=$(which python3) task0-evidence/run-phase3.sh
 
 The shared `lib-phase-common.sh` removes duplicated helpers and uses bounded five-second polling, two stable retry checks, and a 15-second pre-failure IAM margin. It requires `AccessDenied` evidence and verifies recovery with a healthy canary and complete reconciliation. IAM changes are eventually consistent; use `IAM_SETTLE_SECONDS=60` for a conservative propagation margin, or `IAM_SETTLE_SECONDS=0` only when the deployment is already settled. A failed canary stops the run rather than treating partial IAM propagation as a broken normal path.
 
-`EXPECTED_EXHAUSTION_COUNT` can optionally require a measured exact failure count instead of quiet-period completion. Keep its default `-1` unless CloudWatch batching for the run is known. `POLL_INTERVAL_SECONDS`, `RECONCILE_INTERVAL_SECONDS`, and the attempt limits are configurable safety bounds, not proof of success. Smoke-test results must not be used to change the final `neither` decision or packaged as 10,000-event evidence.
+Expected retry counts come from the completed publisher record and actual service-group boundaries. With 1,000 events, 500-event publisher batches, and 40-event service groups, the known three-attempt handler produces **78** exhaustion records. Candidate A waits for all expected failures and both DLQ messages before replay; Candidate B uses the full expected metric count. `EXPECTED_EXHAUSTION_COUNT` can override the calculated value only for a deliberately different deployed handler. A short wait for `500/1000` source events or a temporarily missing healthy canary is normal propagation, not immediate test failure. Pending checks remain quiet and retain full evidence on timeout.
+
+If Ctrl-C interrupts Candidate A, the trap removes the temporary deny but does not delete retained messages. Resolve the queue URL, inspect visible and in-flight messages, and recover only the interrupted run ID. Do not purge the queue or start another run until it is empty. After pulling the fixed scripts and confirming healthy writes, use the existing run-info file:
+
+```bash
+# Replace with the interrupted run's exact run-info file from CloudShell home.
+export RUN_INFO="$HOME/task0-smoke-a-YYYYMMDDTHHMMSSZ-xxxxxx-run-info.json"
+export RUN_ID="$(python3 -c 'import json,os; print(json.load(open(os.environ["RUN_INFO"]))["runId"])')"
+export LOG_STREAM="$RUN_ID"
+export QUEUE_URL="https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest-dlq"
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+python3 replay_task0_dlq.py --skip-duplicate-test
+python3 reconcile_task0_run.py --details
+```
+
+The replay utility retains messages when validation or invocation fails. Reconciliation must show all 1,000 source IDs persisted exactly once before the queue is considered recovered.
 
 ```bash
 # Offline validation; this does not inject failure or contact AWS.

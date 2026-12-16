@@ -59,12 +59,38 @@ def test_quiet_checks_require_progress_then_stability():
     assert result.returncode == 0, result.stderr
 
 
+def test_expected_exhaustions_cover_all_smoke_batches_and_groups():
+    assert phase_common.expected_exhaustion_count({
+        'publishedEvents': 1000, 'batchSize': 500, 'eventsPerService': 40,
+    }) == 78
+    assert phase_common.expected_exhaustion_count({
+        'publishedEvents': 10000, 'batchSize': 500, 'eventsPerService': 40,
+    }) == 780
+    assert phase_common.expected_exhaustion_count({
+        'publishedEvents': 1001, 'batchSize': 500, 'eventsPerService': 40,
+    }) == 81
+
+
 def test_explicit_expected_count_does_not_accept_early_quiet_count():
     result = run_bash(
-        "! retry_is_quiet 5 5 20; retry_is_quiet 6 6 1",
-        {"EXPECTED_EXHAUSTION_COUNT": "6"},
+        "! retry_is_quiet 2 2 20; retry_is_quiet 78 78 1",
+        {"EXPECTED_EXHAUSTION_COUNT": "78"},
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_candidate_a_waits_for_expected_dlq_messages_and_exhaustions():
+    script = (ROOT / 'task0-evidence/run-phase2.sh').read_text()
+    assert 'current >= EXPECTED_EXHAUSTION_COUNT && count >= EXPECTED_DLQ_MESSAGES' in script
+    assert '--skip-duplicate-test' in script
+    assert 'wait_retries\n  current=$current' not in script
+
+
+def test_candidate_b_metric_threshold_uses_publisher_metadata_not_batch_size():
+    script = (ROOT / 'task0-evidence/run-phase3.sh').read_text()
+    assert 'BATCH_SIZE' not in script
+    assert 'set_expected_exhaustions' in script
+    assert 'EXPECTED_METRIC_SUM=$EXPECTED_EXHAUSTION_COUNT' in script
 
 
 def test_reconciliation_requires_exact_source_count_and_no_integrity_errors(tmp_path):

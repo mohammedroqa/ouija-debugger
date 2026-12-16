@@ -62,12 +62,13 @@ cp "$RUN_INFO" "$EVIDENCE_DIR/candidate-b-run-info.json"
 manifest=$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["manifest"])' "$RUN_INFO")
 cp "$manifest" "$EVIDENCE_DIR/candidate-b-expected-events.csv"
 wait_for_source_count "$LOG_GROUP" "$LOG_STREAM" "$EVENT_COUNT"
+set_expected_exhaustions
 wait_retries
 require_access_denied "$CANDIDATE_START_MS" "$EVIDENCE_DIR/access-denied.json"
 printf 'Retry cycle quiet; collecting metric and alarm evidence.\n'
 START_EPOCH=$((CANDIDATE_START_MS/1000-60))
 END_EPOCH=$(($(date -u +%s)+120))
-EXPECTED_METRIC_SUM=$(( (EVENT_COUNT + BATCH_SIZE - 1) / BATCH_SIZE ))
+EXPECTED_METRIC_SUM=$EXPECTED_EXHAUSTION_COUNT
 for ((attempt = 1; attempt <= ALARM_ATTEMPTS; attempt++)); do
   aws cloudwatch get-metric-statistics --namespace Ouija/Ingestion --metric-name PersistenceRetryExhausted --dimensions Name=FunctionName,Value="$INGEST_FN" --start-time "$START_EPOCH" --end-time "$END_EPOCH" --period 60 --statistics Sum --output json > "$EVIDENCE_DIR/persistence-exhaustion-metric.json"
   metric_sum=$("$PYTHON" -c 'import json,sys; print(sum(int(x["Sum"]) for x in json.load(open(sys.argv[1]))["Datapoints"]))' "$EVIDENCE_DIR/persistence-exhaustion-metric.json")
