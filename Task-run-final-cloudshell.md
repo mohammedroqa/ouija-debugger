@@ -15,8 +15,8 @@ This runbook prepares the environment, runs the unrecovered baseline, tests both
 If the current source and helper scripts exist only locally, package them on the local computer first.
 
 ```bash
-# Run outside CloudShell, from the repository root.
-cd /home/overdev/Downloads/ouija-debugger
+# Run outside CloudShell, from your local repository root.
+cd /path/to/ouija-debugger
 
 # Preserve source and runners without dependencies, build output, or old evidence.
 tar \
@@ -104,9 +104,7 @@ The setup script installs dependencies, builds and tests the project, deploys th
 ```bash
 # Align CI with the verified Region if it will deploy to this stack.
 grep -n 'AWS_REGION:' .github/workflows/main.yml
-sed -i 's/^  AWS_REGION: .*/  AWS_REGION: af-south-1/' .github/workflows/main.yml
-git diff --check 2>/dev/null || true
-git diff -- .github/workflows/main.yml 2>/dev/null || true
+# The committed workflow already targets af-south-1; do not rewrite it during the run.
 
 # Use the verified account and Region for local CDK deployment.
 export CDK_DEFAULT_REGION="$AWS_REGION"
@@ -322,7 +320,8 @@ Measure 100 healthy events separately per candidate. Each maximum must be strict
 cd "$PROJECT_DIR"
 npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
 aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query '{LastModified:LastModified,CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}' --output json > task0-evidence/phase4/latency-a-deployment.json
-export LOG_GROUP=OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
+# LOG_GROUP and INGEST_LOG_GROUP were resolved from the live deployment in step 2.
+export LOG_GROUP INGEST_LOG_GROUP
 TOTAL_EVENTS=100 RUN_LABEL=task0-latency-a python3 publish_task0_events.py | tee task0-evidence/phase4/latency-a-publisher.json
 A_RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-latency-a-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
 python3 task0-evidence/measure-phase4-latency.py --candidate a --run-info "$A_RUN_INFO" --evidence-dir task0-evidence/phase4
@@ -440,7 +439,7 @@ python3 reconcile_task0_run.py --details | tee task0-evidence/phase4/healthy-rec
 
 The generator collects live AWS metadata by default. If credentials are unavailable but the saved deployment metadata and measured evidence have already been validated, use `OFFLINE_PACKAGING=true` explicitly. This preserves those values and records `packagingMode=offline-preserved-deployment-metadata`; it does not claim a fresh AWS check or rerun experiments.
 
-All numbered inputs, `source-manifest.json`, and `final output 1.json` are placed directly under `deliverables/`. The ZIP contains that same flat layout, with no `deliverables/input/` folder.
+All numbered inputs and `final output 1.json` are placed directly under the local `deliverables/` directory. Inside `Deliverables.zip`, they are at the archive root: there is no nested folder and no `source-manifest.json`. Source-to-input mapping remains in `package_deliverables.py` for validation.
 
 ```bash
 # Generate the required inputs and initial result template.
@@ -463,46 +462,46 @@ python3 -m json.tool "deliverables/final output 1.json" >/dev/null
 export ALLOW_INCOMPLETE_EVIDENCE=true
 # Only when live AWS metadata cannot be refreshed, explicitly preserve the
 # previously validated deployment metadata instead of querying AWS.
-export OFFLINE_PACKAGING=true
+export OFFLINE_PACKAGING=false  # Set true only for explicitly preserved metadata.
 ./generate-deliverables.sh
 
 # Test ZIP integrity and verify the required entries.
 unzip -t Deliverables.zip
 unzip -l Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
-  -e 'deliverables/input 1.json' \
-  -e 'deliverables/input 2.json' \
-  -e 'deliverables/input 3.json' \
-  -e 'deliverables/final output 1.json'
-if unzip -Z1 Deliverables.zip | grep -Eq '^deliverables/input/'; then
-  printf 'ERROR: inputs must be directly under deliverables/\n' >&2
+  -e 'input 1.json' \
+  -e 'input 2.json' \
+  -e 'input 3.json' \
+  -e 'final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Eq '/'; then
+  printf 'ERROR: ZIP files must be at the archive root\n' >&2
   exit 1
 fi
 
 # Confirm the archived report contains all Phase 4 measurements and the decision.
-unzip -p Deliverables.zip 'deliverables/final output 1.json' | python3 -m json.tool
+unzip -p Deliverables.zip 'final output 1.json' | python3 -m json.tool
 
-# Map each sequential input JSON back to its original source file.
-unzip -p Deliverables.zip 'deliverables/source-manifest.json' | python3 -m json.tool
-
-# Revalidate the complete archive and print the measured result summary.
-# This runs automatically at the end of generate-deliverables.sh too.
+# Validate all inputs and the complete output, then print the comparison and
+# a short narration of the actual result. This also runs after the generator.
 python3 show_deliverables_summary.py
 ```
 
 Required archive layout (the number of source inputs varies by repository revision):
 
 ```text
-deliverables/
-├── input 1.json         # AWS account, Region, and acceptance requirements
-├── input 2.json         # Live deployment configuration
-├── input 3.json         # Workload and recovery test design
-├── input 4.json         # First application source file
-├── ...                  # Additional .py, .sh, .ts, and runbook files
-├── input N.json         # Last application source file
-├── source-manifest.json # Maps each numbered input to its source path
-└── final output 1.json  # All measured Phase 4 results and final decision
+Deliverables.zip
+├── input 1.json        # AWS account, Region, and acceptance requirements
+├── input 2.json        # Live deployment configuration
+├── input 3.json        # Workload and recovery test design
+├── input 4.json        # First application source file
+├── ...                 # Additional .py, .sh, .ts, and runbook files
+├── input N.json        # Last application source file
+└── final output 1.json # All measured Phase 4 results and final decision
 ```
+
+### Result narration
+
+The final command prints a pass/fail comparison and a brief narration: both candidates recovered all events without duplicates or wrong groups and stayed below the cost cap, but both failed the strict latency limit. The selected outcome is therefore `neither`. Unverified SNS receipt and GitHub Actions deployment evidence remain open. Archive-generation success does not change that measured result.
 
 ## 10. Preserve and download the evidence
 

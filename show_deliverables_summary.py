@@ -17,32 +17,33 @@ def outcome(passed: bool | None) -> str:
 
 
 def validate_archive(root: Path, archive_path: Path) -> tuple[dict, dict]:
-    """Check the ZIP, sequential inputs, manifest, and source bytes."""
+    """Validate root-only inputs and compare every source input byte-for-byte."""
+    from package_deliverables import source_inputs
+
     with ZipFile(archive_path) as archive:
         assert archive.testzip() is None, 'ZIP integrity check failed'
         names = archive.namelist()
         assert len(names) == len(set(names)), 'Duplicate archive entries'
-        assert 'deliverables/final output 1.json' in names
-        assert 'deliverables/output 1.json' not in names
-        assert not any(name.startswith('deliverables/input/') for name in names), (
-            'Forbidden nested deliverables/input/ directory'
-        )
-        manifest = json.loads(archive.read('deliverables/source-manifest.json'))
-        expected = [f'deliverables/input {n}.json' for n in range(1, len(manifest) + 4)]
-        expected += ['deliverables/source-manifest.json', 'deliverables/final output 1.json']
+        assert all('/' not in name for name in names), 'Archive must have no nested directory'
+        assert 'source-manifest.json' not in names, 'Manifest file must not be packaged'
+        assert 'final output 1.json' in names
+        assert 'output 1.json' not in names
+        sources = source_inputs()
+        expected = [f'input {n}.json' for n in range(1, len(sources) + 4)]
+        expected.append('final output 1.json')
         assert sorted(names) == sorted(expected), 'Unexpected or missing archive entries'
-        for item in manifest:
-            assert archive.read(f'deliverables/{item["input"]}') == (
-                root / item['source']
-            ).read_bytes(), f'Source bytes differ: {item["source"]}'
+        for index, source in enumerate(sources, start=4):
+            assert archive.read(f'input {index}.json') == (root / source).read_bytes(), (
+                f'Source bytes differ: {source}'
+            )
         for number in (1, 2, 3):
-            assert archive.read(f'deliverables/input {number}.json') == (
+            assert archive.read(f'input {number}.json') == (
                 root / f'deliverables/input {number}.json'
             ).read_bytes(), f'Metadata input {number} differs from disk'
-        report = json.loads(archive.read('deliverables/final output 1.json'))
+        report = json.loads(archive.read('final output 1.json'))
         details = {
-            'entries': len(names), 'numberedInputs': len(manifest) + 3,
-            'verifiedSources': len(manifest),
+            'entries': len(names), 'numberedInputs': len(sources) + 3,
+            'verifiedSources': len(sources),
             'sha256': hashlib.sha256(archive_path.read_bytes()).hexdigest(),
         }
         return report, details
@@ -76,7 +77,8 @@ def print_summary(report: dict, archive: dict, root: Path) -> None:
     print(f'Archive: {root / "Deliverables.zip"}')
     print(f'Entries: {archive["entries"]}; numbered inputs: {archive["numberedInputs"]}; '
           f'byte-verified sources: {archive["verifiedSources"]}')
-    print('Flat layout, ZIP integrity, unique entries, and source bytes: PASS')
+    print('Root-only layout, ZIP integrity, unique entries, source bytes: PASS')
+    print('No nested folder and no source-manifest.json: PASS')
     print(f'SHA-256: {archive["sha256"]}')
     print('\nCandidate comparison (PASS requires all measured criteria):')
     print(f'{"Check":<30} {"Candidate A":<29} {"Candidate B":<29}')
@@ -111,7 +113,11 @@ def print_summary(report: dict, archive: dict, root: Path) -> None:
     print('\nOpen evidence items:')
     for item in report.get('openItems', []):
         print(f'  - {item}')
-    print('\nArchive generation: PASS. Candidate acceptance: NEITHER; latency FAILS for both.')
+    print('\nNarration: Both recovery designs restored all 10,000 events without duplicates '
+          'or wrong groups, and both modeled costs are below the daily cap. Neither meets '
+          'the strict latency limit, so neither candidate is accepted. Unverified SNS '
+          'receipt and CI deployment evidence remain open rather than being marked successful.')
+    print('Archive generation: PASS. Candidate acceptance: NEITHER; latency FAILS for both.')
 
 
 def main() -> None:

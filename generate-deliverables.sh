@@ -431,7 +431,7 @@ if [[ -n "$MISSING_FIELDS" ]]; then
   exit 2
 fi
 
-narrate "All required results and references are present. I create Deliverables.zip from the deliverables directory only, using a temporary archive name so an incomplete ZIP cannot replace the previous package."
+narrate "All required results and references are present. I create Deliverables.zip with inputs and output at the archive root, using a temporary file so an incomplete ZIP cannot replace the previous package."
 jq ' .status = "evidence-collected" ' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
 mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 python3 -m json.tool "$OUTPUT_FILE" >/dev/null
@@ -443,19 +443,30 @@ case "$SELECTED_CANDIDATE" in
 esac
 
 rm -f "$ZIP_TMP"
-zip -r "$ZIP_TMP" deliverables/ >/dev/null
+python3 - "$ZIP_TMP" "$INPUT_DIR" "$OUTPUT_FILE" <<'PY'
+from pathlib import Path
+import sys
+from zipfile import ZipFile
+
+archive_path, input_dir, output_file = map(Path, sys.argv[1:])
+with ZipFile(archive_path, 'w') as archive:
+    for number in (1, 2, 3):
+        path = input_dir / f'input {number}.json'
+        archive.write(path, path.name)
+    archive.write(output_file, output_file.name)
+PY
 
 narrate "I test the temporary ZIP archive and verify that all three input files and final output 1.json are inside it. Only after the archive passes these checks do I move it to the final Deliverables.zip name."
 unzip -t "$ZIP_TMP"
 for required_entry in \
-  "deliverables/input 1.json" \
-  "deliverables/input 2.json" \
-  "deliverables/input 3.json" \
-  "deliverables/final output 1.json"; do
+  "input 1.json" \
+  "input 2.json" \
+  "input 3.json" \
+  "final output 1.json"; do
   unzip -Z1 "$ZIP_TMP" | grep -Fxq "$required_entry" || fail "Archive is missing required file: $required_entry"
 done
-if unzip -Z1 "$ZIP_TMP" | grep -Eq '^deliverables/input/'; then
-  fail 'Inputs must be directly under deliverables/, not deliverables/input/.'
+if unzip -Z1 "$ZIP_TMP" | grep -Eq '/'; then
+  fail 'Archive entries must be at the root, with no nested folder.'
 fi
 mv "$ZIP_TMP" "$ZIP_FILE"
 
@@ -466,15 +477,15 @@ printf 'Account: %s\nRegion: %s\nStack: %s\nAPI URL: %s\nArchive: %s\n' \
   "$ACCOUNT_ID" "$REGION" "$STACK_NAME" "$API_URL" "$ZIP_FILE"
 unzip -l "$ZIP_FILE"
 
-# Add every maintained source input beside the final report and manifest.
+# Add every maintained source input beside the final report with no manifest file.
 # The Python packager replaces this metadata-only ZIP with the complete archive.
 python3 package_deliverables.py
 unzip -t "$ZIP_FILE" >/dev/null
-if unzip -Z1 "$ZIP_FILE" | grep -Eq '^deliverables/input/'; then
-  fail 'Complete archive contains a forbidden nested input directory.'
+if unzip -Z1 "$ZIP_FILE" | grep -Eq '/'; then
+  fail 'Complete archive contains a forbidden nested folder.'
 fi
 printf 'Complete archive contains %s numbered inputs plus the final report.\\n' \
-  "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^deliverables/input [0-9]+\\.json$')"
+  "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^input [0-9]+\.json$')"
 unzip -Z1 "$ZIP_FILE"
 
 narrate "The final archive has passed JSON validation, required-file checks, and ZIP integrity testing. I now print the measured candidate comparison, final decision, archive checksum, and open evidence items. These outcomes come from the archived report, not hardcoded success values."

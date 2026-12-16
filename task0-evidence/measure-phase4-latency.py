@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import os
 import time
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def main():
         pct(latencyMs, 95) as p95Ms,
         max(latencyMs) as maxMs'''
     query_id = logs.start_query(
-        logGroupName='OuijaStack-IngestLogs7327CBDC-GQ4pzn7kfACy',
+        logGroupName=os.environ['INGEST_LOG_GROUP'],
         startTime=info['baseTimestampMs'] // 1000 - 60,
         endTime=int(time.time()) + 300,
         queryString=query,
@@ -57,7 +58,7 @@ def main():
     paginator = logs.get_paginator('filter_log_events')
     observed = {}
     for page in paginator.paginate(
-        logGroupName='OuijaStack-IngestLogs7327CBDC-GQ4pzn7kfACy',
+        logGroupName=os.environ['INGEST_LOG_GROUP'],
         startTime=info['baseTimestampMs'],
         filterPattern='Task0EventPersisted',
     ):

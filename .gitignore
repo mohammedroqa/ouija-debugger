@@ -8,5 +8,7 @@ __pycache__/
 # Generated experiment data and incomplete deliverable templates stay local.
 task0-evidence/phase*/
 deliverables/
+Deliverables.zip
+Deliverables.tmp.zip
 # Reusable experiment helpers under task0-evidence/ are version controlled.
 # NOTE: never ignore /.kiro (required for Kiroween submission)

@@ -27,13 +27,25 @@ def read_json(path: Path):
         return json.load(stream)
 
 
-def build_input_manifest(source_files: list[Path]) -> None:
-    manifest = INPUT_DIR / 'source-manifest.json'
-    manifest.write_text(json.dumps([
-        {'input': f'input {index}.json', 'source': source.as_posix()}
-        for index, source in enumerate(source_files, start=4)
-    ], indent=2) + '\n', encoding='utf-8')
-    print(f'Source manifest: {manifest.relative_to(ROOT)}')
+def source_inputs() -> list[Path]:
+    """Return maintained source paths in deterministic numbered-input order."""
+    selected = []
+    for path in ROOT.rglob('*'):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(ROOT)
+        if any(part in EXCLUDED_PARTS for part in relative.parts):
+            continue
+        if (relative.parts[0] == 'task0-evidence' and len(relative.parts) > 1
+                and relative.parts[1].startswith('phase')
+                and (relative.parts[1] != 'phase_common.py' or len(relative.parts) != 2)):
+            continue
+        if relative.name in {'candidate-source-base-commit.txt', 'test-retry-monitor.sh'}:
+            continue
+        if path.suffix in {'.py', '.sh', '.ts'} or path.name == 'Task-run-final-cloudshell.md':
+            selected.append(relative)
+    selected.sort(key=str)
+    return selected
 
 
 def main() -> None:
@@ -82,22 +94,7 @@ def main() -> None:
             )
 
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
-    source_files = []
-    for path in ROOT.rglob('*'):
-        if not path.is_file():
-            continue
-        relative = path.relative_to(ROOT)
-        if any(part in EXCLUDED_PARTS for part in relative.parts):
-            continue
-        if (relative.parts[0] == 'task0-evidence' and len(relative.parts) > 1
-                and relative.parts[1].startswith('phase')
-                and (relative.parts[1] != 'phase_common.py' or len(relative.parts) != 2)):
-            continue
-        if relative.name in {'candidate-source-base-commit.txt', 'test-retry-monitor.sh'}:
-            continue
-        if path.suffix in {'.py', '.sh', '.ts'} or path.name == 'Task-run-final-cloudshell.md':
-            source_files.append(relative)
-    source_files.sort(key=str)
+    source_files = source_inputs()
     if not source_files:
         raise SystemExit('No source input files found')
 
@@ -109,24 +106,23 @@ def main() -> None:
     # This makes the on-disk deliverables directory match the ZIP exactly.
     for index, source in enumerate(source_files, start=4):
         (INPUT_DIR / f'input {index}.json').write_bytes((ROOT / source).read_bytes())
-    build_input_manifest(source_files)
 
     with zipfile.ZipFile(ZIP_FILE, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in required_inputs:
-            archive.write(path, path.relative_to(ROOT).as_posix())
+            archive.write(path, path.name)
         for index, source in enumerate(source_files, start=4):
-            archive.write(ROOT / source, f'deliverables/input {index}.json')
-        archive.write(OUTPUT_FILE, OUTPUT_FILE.relative_to(ROOT).as_posix())
-        archive.write(INPUT_DIR / 'source-manifest.json', 'deliverables/source-manifest.json')
+            archive.write(ROOT / source, f'input {index}.json')
+        archive.write(OUTPUT_FILE, OUTPUT_FILE.name)
 
     with zipfile.ZipFile(ZIP_FILE) as archive:
         assert archive.testzip() is None
         entries = archive.namelist()
-        assert 'deliverables/final output 1.json' in entries
-        assert 'deliverables/output 1.json' not in entries
-        assert not any(name.startswith('deliverables/input/') for name in entries)
+        assert 'final output 1.json' in entries
+        assert 'output 1.json' not in entries
+        assert all('/' not in name for name in entries)
+        assert 'source-manifest.json' not in entries
         for index, source in enumerate(source_files, start=4):
-            assert f'deliverables/input {index}.json' in entries, source
+            assert f'input {index}.json' in entries, source
 
     print(f'Created {ZIP_FILE}')
     print(f'Packaged {len(source_files)} source files as input 4 through input {len(source_files) + 3}')

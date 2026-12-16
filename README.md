@@ -134,58 +134,13 @@ deliverables/
 └── final output 1.json # Task 0 verification evidence
 ```
 
-**Generate deliverables:**
+**Generate the complete Task 0 archive with the maintained packager:**
 ```bash
-mkdir -p deliverables
-cat > "deliverables/input 1.json" << 'EOF'
-{
-  "project": "ouija-debugger",
-  "dailyCapUsd": 5.0,
-  "sandboxOnly": true,
-  "passCriteria": {
-    "errors": 0,
-    "maxLatencyMsNonDiagnosis": 2000,
-    "maxLatencyMsDiagnosis": 5000
-  }
-}
-EOF
-cp infra/cdk.json "deliverables/input 2.json"
-cp .github/workflows/main.yml "deliverables/input 3.json"
-cat > "deliverables/final output 1.json" << 'EOF'
-{
-  "project": "ouija-debugger",
-  "task": "Task 0",
-  "description": "Setup and Automated Delivery",
-  "dailyCapUsd": 5.0,
-  "sandboxOnly": true,
-  "passCriteriaLowestSetting": {
-    "errors": 0,
-    "maxLatencyMsNonDiagnosis": 2000,
-    "maxLatencyMsDiagnosis": 20000
-  },
-  "runsOrFixes": [
-    {
-      "runId": "task-0-run-02",
-      "kind": "task-completion",
-      "timestamp": "$(date -Iseconds)",
-      "status": "completed",
-      "phases": {
-        "phase0-baseline-audit": {"status": "completed"},
-        "phase1-cdk-scaffolding": {"status": "completed"},
-        "phase2-oidc-github-actions": {"status": "completed"},
-        "phase3-pipeline-verification": {"status": "completed"},
-        "phase4-deliverable-packaging": {"status": "completed"}
-      },
-      "artifacts": {
-        "cdkStack": "OuijaStack",
-        "deliverablesZip": "Deliverables.zip"
-      }
-    }
-  ]
-}
-EOF
-zip -r Deliverables.zip deliverables/
+export ALLOW_INCOMPLETE_EVIDENCE=true  # Only when open evidence items are intentional
+./generate-deliverables.sh
+python3 show_deliverables_summary.py
 ```
+The ZIP contains all inputs and `final output 1.json` directly at its root, with no manifest file.
 
 **Task 0 Reflection: Setup and Automated Delivery**
 

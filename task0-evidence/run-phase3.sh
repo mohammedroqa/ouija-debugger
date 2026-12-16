@@ -4,7 +4,7 @@ set -Eeuo pipefail
 export AWS_PAGER="" AWS_CLI_AUTO_PROMPT=off
 export AWS_REGION="${AWS_REGION:-af-south-1}"
 export AWS_DEFAULT_REGION="$AWS_REGION"
-export PROJECT_DIR="${PROJECT_DIR:-/home/overdev/Downloads/ouija-debugger}"
+export PROJECT_DIR="${PROJECT_DIR:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}"
 export PYTHON="${PYTHON:-/tmp/ouija-phase1-venv/bin/python}"
 export INGEST_FN=ouija-ingest-fn TABLE_NAME=ouija-incidents
 export LOG_GROUP=OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
