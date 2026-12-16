@@ -89,7 +89,9 @@ def main() -> None:
         relative = path.relative_to(ROOT)
         if any(part in EXCLUDED_PARTS for part in relative.parts):
             continue
-        if relative.parts[0] == 'task0-evidence' and len(relative.parts) > 1 and relative.parts[1].startswith('phase'):
+        if (relative.parts[0] == 'task0-evidence' and len(relative.parts) > 1
+                and relative.parts[1].startswith('phase')
+                and (relative.parts[1] != 'phase_common.py' or len(relative.parts) != 2)):
             continue
         if relative.name in {'candidate-source-base-commit.txt', 'test-retry-monitor.sh'}:
             continue

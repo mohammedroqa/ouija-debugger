@@ -47,7 +47,8 @@ ls -l generate-baseline.sh publish_task0_events.py reconcile_task0_run.py \
   replay_task0_dlq.py recover_task0_missing.py \
   infra/lib/ouija-stack.ts services/ingest/index.ts services/ingest/ingest.test.ts \
   task0-evidence/run-phase1.sh task0-evidence/run-phase2.sh \
-  task0-evidence/run-phase3.sh task0-evidence/count-retry-exhaustions.py \
+  task0-evidence/run-phase3.sh task0-evidence/lib-phase-common.sh \
+  task0-evidence/phase_common.py task0-evidence/count-retry-exhaustions.py \
   task0-evidence/measure-phase4-latency.py task0-evidence/calculate-phase4-cost.py
 
 # Verify candidate behavior, not merely script presence.
@@ -130,6 +131,38 @@ aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output
 ```
 
 ## 4. Phase 1: establish the unrecovered baseline
+
+### Optional faster smoke runs
+
+For development, set `EVENT_COUNT=1000` (or another positive count) to reduce publishing, replay, and reconciliation work. The default remains the official **10,000-event** workload. Smaller runs are **smoke tests**, not replacements for final evidence. They use `task0-smoke-*` labels and timestamped `phase2-smoke-*` / `phase3-smoke-*` evidence directories; existing final `task0-*` results are not overwritten.
+
+```bash
+# Baseline smoke run, safe with either candidate deployment.
+cd "$PROJECT_DIR/task0-evidence"
+EVENT_COUNT=1000 PYTHON="$PYTHON" ./run-phase1.sh
+
+# Candidate A: deploy the attached DLQ, then run its smoke experiment.
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
+EVENT_COUNT=1000 PYTHON="$PYTHON" task0-evidence/run-phase2.sh
+
+# Candidate B: detach the DLQ, configure the alarm, then run its smoke experiment.
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+EVENT_COUNT=1000 PYTHON="$PYTHON" task0-evidence/run-phase3.sh
+```
+
+The shared `lib-phase-common.sh` removes duplicated helpers and uses bounded five-second polling, two stable retry checks, and a 15-second pre-failure IAM margin. It requires `AccessDenied` evidence and verifies recovery with a healthy canary and complete reconciliation. IAM changes are eventually consistent; use `IAM_SETTLE_SECONDS=60` for a conservative propagation margin, or `IAM_SETTLE_SECONDS=0` only when the deployment is already settled. A failed canary stops the run rather than treating partial IAM propagation as a broken normal path.
+
+`EXPECTED_EXHAUSTION_COUNT` can optionally require a measured exact failure count instead of quiet-period completion. Keep its default `-1` unless CloudWatch batching for the run is known. `POLL_INTERVAL_SECONDS`, `RECONCILE_INTERVAL_SECONDS`, and the attempt limits are configurable safety bounds, not proof of success. Smoke-test results must not be used to change the final `neither` decision or packaged as 10,000-event evidence.
+
+```bash
+# Offline validation; this does not inject failure or contact AWS.
+python3 -m pytest -q test_task0_runners.py test_publish_task0_events.py
+bash -n task0-evidence/lib-phase-common.sh task0-evidence/run-phase1.sh \
+  task0-evidence/run-phase2.sh task0-evidence/run-phase3.sh
+```
+
+### Final Phase 1 run
 
 The runner denies only `PutItem` and `UpdateItem`, checks a failure canary, sends the 10,000-event control, waits for retries, reconciles source IDs, then removes the deny and checks a healthy canary. Do not recover the baseline.
 
