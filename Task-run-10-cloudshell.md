@@ -1,0 +1,337 @@
+# Ouija Debugger Task 0: 100-Event CloudShell Development Runbook
+
+This faster scenario follows `Task-run-final-cloudshell.md`: baseline, Candidate A, and Candidate B each publish **100 events**, while deployment, failure, recovery, reconciliation, and packaging safeguards remain intact.
+
+> **Use an isolated test account, not production.** Scripts temporarily deny DynamoDB writes and change the Lambda DLQ configuration. Run one experiment at a time and keep CloudShell open until cleanup finishes.
+>
+> **Scope:** 100-event failure runs are smoke tests, not the official 10,000-event final baseline. Reuse an unchanged final evidence set for the final decision. Never label 100-event results as official 10,000-event results.
+>
+> **Region:** `af-south-1`; stack: `OuijaStack`; Python: `python3` with `boto3` and CRT support.
+
+## 1. Safe time-saving strategy
+
+- Deploy only when source or infrastructure changed. `generate-baseline.sh` prepares the environment; it does not run the failure experiment.
+- Do not rerun final 10,000-event experiments when saved source, deployment, and reconciliation evidence remain valid.
+- Reuse healthy latency samples when handler code and deployment have not changed. Never repeat measurements to seek a passing result.
+- Keep exact run IDs, deny cleanup, retry completion, DLQ readiness, healthy canaries, and final event-level reconciliation.
+- Do not skip invocation evidence during a new failure run. It distinguishes persistence failure from events still arriving.
+- Do not run phases in parallel: Candidates A and B require different DLQ configurations.
+
+Expected 100-event behavior: three exhaustion records, one Candidate A DLQ message, and a Candidate B metric sum of three, assuming 500-event publisher batches and three asynchronous attempts.
+
+## 2. Prepare CloudShell and the repository
+
+CloudShell supplies console-session credentials. Do not run `aws login` inside CloudShell.
+
+```bash
+export PROJECT_DIR="$HOME/ouija-debugger"
+if [[ ! -d "$PROJECT_DIR/.git" ]]; then
+  git clone https://github.com/mohammedroqa/ouija-debugger.git "$PROJECT_DIR"
+fi
+cd "$PROJECT_DIR"
+git pull --ff-only origin main
+
+export AWS_REGION=af-south-1
+export AWS_DEFAULT_REGION="$AWS_REGION"
+export AWS_PAGER=""
+export AWS_CLI_AUTO_PROMPT=off
+export INGEST_FN=ouija-ingest-fn
+export TABLE_NAME=ouija-incidents
+export POLICY_NAME=Task0-Temporary-DynamoDB-Write-Deny
+export ALARM_NAME=Ouija-PersistenceRetryExhausted
+export STACK_NAME=OuijaStack
+aws sts get-caller-identity --region "$AWS_REGION"
+
+# Isolate SDK dependencies instead of modifying system Python packages.
+if [[ ! -x /tmp/ouija-phase1-venv/bin/python ]]; then
+  python3 -m venv /tmp/ouija-phase1-venv
+fi
+/tmp/ouija-phase1-venv/bin/pip install 'boto3[crt]' 'botocore[crt]'
+export PYTHON=/tmp/ouija-phase1-venv/bin/python
+"$PYTHON" -c 'import boto3, awscrt; print("AWS Python dependencies ready")'
+```
+
+Resolve live resource names rather than assuming log-group names:
+
+```bash
+export ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+export ROLE_ARN="$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query Role --output text)"
+export ROLE_NAME="${ROLE_ARN##*/}"
+export LOG_GROUP="$(aws lambda get-function-configuration --function-name ouija-victim-fn --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)"
+export INGEST_LOG_GROUP="$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)"
+export TABLE_ARN="$(aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query Table.TableArn --output text)"
+export QUEUE_URL="https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest-dlq"
+export CDK_DEFAULT_REGION="$AWS_REGION"
+export CDK_DEFAULT_ACCOUNT="$ACCOUNT_ID"
+printf 'Account: %s\nSource: %s\nIngest: %s\nRole: %s\nTable: %s\n' \
+
+## 3. Build, deploy, and run setup smoke checks once
+
+Skip `generate-baseline.sh` when the unchanged stack has already passed setup smoke checks. Do not skip deployment when source or infrastructure changed.
+
+```bash
+cd "$PROJECT_DIR"
+npm ci
+npm test
+npm run build --workspaces --if-present
+npm run synth -w infra -- --context enableIngestDlq=false
+
+# Run this only for a new or changed environment.
+chmod +x generate-baseline.sh
+./generate-baseline.sh
+
+# Safe initial configuration: Candidate B with the DLQ detached.
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+aws lambda get-function-configuration --function-name "$INGEST_FN" \
+  --region "$AWS_REGION" \
+  --query '{State:State,LastUpdateStatus:LastUpdateStatus,CodeSha256:CodeSha256,DeadLetterConfig:DeadLetterConfig}'
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+aws dynamodb describe-table --table-name "$TABLE_NAME" \
+  --region "$AWS_REGION" --query Table.TableStatus --output text
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+```
+
+The table must be `ACTIVE`, the temporary deny absent, and the DLQ empty. Never purge retained messages to satisfy the preflight.
+
+## 4. Phase 1: 100-event unrecovered baseline
+
+The runner checks a failure canary, publishes the baseline, waits for retries, reconciles source IDs, removes the deny, and checks a healthy canary. It intentionally leaves the baseline unrecovered.
+
+```bash
+cd "$PROJECT_DIR"
+EVENT_COUNT=100 PYTHON="$PYTHON" task0-evidence/run-phase1.sh
+export PHASE1_DIR="$(cat /tmp/ouija-phase1-current)"
+"$PYTHON" - "$PHASE1_DIR/baseline-reconciliation.json" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert report['sourceEvents'] == 100, report
+assert report['missingCount'] == 100, report
+print({key: report[key] for key in ('sourceEvents', 'persistedUniqueEvents', 'missingCount', 'duplicateIdCount', 'wrongGroupCount')})
+PY
+cat "$PHASE1_DIR/baseline-healthy-canary.json"
+```
+
+
+## 5. Phase 2: Candidate A, DLQ replay
+
+Candidate A requires an attached DLQ. The runner waits for all expected failures and the single retained message before replaying.
+
+```bash
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
+EVENT_COUNT=100 PYTHON="$PYTHON" task0-evidence/run-phase2.sh
+```
+
+Inspect the latest smoke evidence, not the preserved final Phase 2 directory:
+
+```bash
+export PHASE2_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase2-smoke-*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+"$PYTHON" - "$PHASE2_SMOKE_DIR/after-replay.json" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert report['sourceEvents'] == 100, report
+assert report['persistedUniqueEvents'] == 100, report
+assert report['persistedEventOccurrences'] == 100, report
+assert report['missingCount'] == 0, report
+assert report['duplicateIdCount'] == 0, report
+assert report['wrongGroupCount'] == 0, report
+print({key: report[key] for key in ('sourceEvents', 'persistedUniqueEvents', 'missingCount', 'duplicateIdCount', 'wrongGroupCount')})
+PY
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+```
+
+Successful SQS deletion is not recovery proof. Final DynamoDB reconciliation must show all 100 source IDs exactly once in the correct groups.
+
+## 6. Phase 3: Candidate B, alarm and manual recovery
+
+Candidate B requires a detached DLQ. Create the alarm once, then reuse it on later runs. Supplying an operator email is optional; without it, SNS receipt remains unverified.
+
+```bash
+cd "$PROJECT_DIR"
+npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
+export SNS_TOPIC_ARN="$(aws sns create-topic --name ouija-ingestion-alerts --region "$AWS_REGION" --query TopicArn --output text)"
+
+# Optional: set SNS_EMAIL to a real address and confirm its subscription email.
+SNS_EMAIL="${SNS_EMAIL:-}"
+if [[ -n "$SNS_EMAIL" ]]; then
+  aws sns subscribe --topic-arn "$SNS_TOPIC_ARN" --protocol email \
+    --notification-endpoint "$SNS_EMAIL" --region "$AWS_REGION"
+fi
+aws sns list-subscriptions-by-topic --topic-arn "$SNS_TOPIC_ARN" --region "$AWS_REGION" --output table
+
+aws cloudwatch put-metric-alarm \
+  --alarm-name "$ALARM_NAME" --namespace Ouija/Ingestion \
+  --metric-name PersistenceRetryExhausted \
+  --dimensions Name=FunctionName,Value="$INGEST_FN" \
+  --statistic Sum --period 60 --threshold 1 \
+  --comparison-operator GreaterThanOrEqualToThreshold \
+  --evaluation-periods 1 --datapoints-to-alarm 1 \
+  --treat-missing-data notBreaching --alarm-actions "$SNS_TOPIC_ARN" \
+  --region "$AWS_REGION"
+
+EVENT_COUNT=100 PYTHON="$PYTHON" task0-evidence/run-phase3.sh
+```
+
+Verify the latest Candidate B reconciliation:
+
+```bash
+export PHASE3_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase3-smoke-*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+"$PYTHON" - "$PHASE3_SMOKE_DIR/after-recovery.json" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert report['sourceEvents'] == 100, report
+assert report['persistedUniqueEvents'] == 100, report
+assert report['missingCount'] == 0, report
+assert report['duplicateIdCount'] == 0, report
+assert report['wrongGroupCount'] == 0, report
+print({key: report[key] for key in ('sourceEvents', 'persistedUniqueEvents', 'missingCount', 'duplicateIdCount', 'wrongGroupCount')})
+PY
+```
+
+
+## 7. Phase 4: comparison with evidence reuse
+
+For a development-only comparison, reconcile the three 100-event runs into a separate directory. Do not mix them with final `phase4/` reports.
+
+```bash
+cd "$PROJECT_DIR"
+export SMOKE_PHASE4_DIR="$PROJECT_DIR/task0-evidence/phase4-smoke"
+mkdir -p "$SMOKE_PHASE4_DIR"
+for spec in baseline:baseline a:a b:b; do
+  label=${spec%%:*}
+  output=${spec##*:}
+  run_info="$(python3 - "$label" <<'PY'
+import glob, json, os, sys
+label = sys.argv[1]
+valid = []
+for path in glob.glob(os.path.expanduser(f'~/task0-smoke-{label}-*-run-info.json')):
+    try:
+        data = json.load(open(path))
+        if data['expectedEvents'] == 100 and data['publishedEvents'] == 100:
+            valid.append(path)
+    except (OSError, ValueError, TypeError):
+        pass
+if not valid:
+    raise SystemExit(f'No complete 100-event run found for {label}')
+print(max(valid, key=os.path.getmtime))
+PY
+)"
+  export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$run_info")"
+  export LOG_STREAM="$RUN_ID"
+  "$PYTHON" reconcile_task0_run.py --details > "$SMOKE_PHASE4_DIR/${output}-reconciliation.json"
+done
+```
+
+### Reuse unchanged latency and final evidence instead of rerunning it
+
+When source and deployment have not changed, reuse already measured final reports. Validate their run IDs and 100-observation counts before use. A maximum over 2,000 ms is a measured failure, not a command that must return zero.
+
+```bash
+cd "$PROJECT_DIR"
+"$PYTHON" - <<'PY'
+import json
+from pathlib import Path
+root = Path('task0-evidence/phase4')
+for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json', 'b-final-reconciliation.json'):
+    report = json.loads((root / name).read_text())
+    print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
+for name in ('latency-a-report.json', 'latency-b-report.json'):
+    report = json.loads((root / name).read_text())
+    assert report['observations'] == 100, report
+    print(name, report['runId'], 'maxMs=', report['maxMs'], 'passes=', report['maxMs'] < 2000)
+PY
+
+# Refresh duration and cost inputs only when a new healthy sample justifies it.
+aws cloudwatch get-metric-statistics \
+  --namespace AWS/Lambda --metric-name Duration \
+  --dimensions Name=FunctionName,Value="$INGEST_FN" \
+  --start-time "$(date -u -d '15 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" \
+  --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --period 60 --statistics Average Maximum --region "$AWS_REGION" \
+  > task0-evidence/phase4/latency-lambda-duration.json
+"$PYTHON" task0-evidence/calculate-phase4-cost.py
+```
+
+If the duration query returns no datapoints, query the actual healthy sample's time window. Do not replace missing measurements with guessed values. Pricing inputs may be reused when still valid; the calculator documents its assumptions and exclusions.
+
+## 8. Safe state and final decision
+
+Write `task0-evidence/phase4/measured-results.json` only from the selected evidence set. Preserve the actual decision (`candidateA`, `candidateB`, or `neither`) and open items. Do not replace final run IDs with smoke-test IDs or claim the 100-event baseline proves the official workload.
+
+```bash
+cd "$PROJECT_DIR"
+for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
+  task0-evidence/phase4/latency-{a,b}-report.json \
+  task0-evidence/phase4/cost-estimate.json; do
+  printf '\n--- %s ---\n' "$file"
+  "$PYTHON" -m json.tool "$file" | head -n 20
+done
+nano task0-evidence/phase4/measured-results.json
+nano task0-evidence/phase4/phase4-recommendation.md
+
+# Confirm cleanup and safe deployment before packaging.
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+aws lambda get-function-configuration --function-name "$INGEST_FN" \
+  --region "$AWS_REGION" --query '{State:State,DeadLetterConfig:DeadLetterConfig}'
+aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query Table.TableStatus --output text
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+
+# One healthy event confirms the normal source path after all experiments.
+TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy "$PYTHON" publish_task0_events.py \
+  > task0-evidence/phase4/healthy-publisher.json
+export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
+export LOG_STREAM="$RUN_ID"
+
+## 9. Generate and verify Deliverables.zip
+
+The packager uses `task0-evidence/phase4/measured-results.json` and its complete final evidence. Live AWS metadata is the default. Use offline mode only to preserve previously validated metadata when AWS metadata cannot be refreshed.
+
+```bash
+cd "$PROJECT_DIR"
+export REGION="$AWS_REGION"
+export STACK_NAME=OuijaStack
+export OFFLINE_PACKAGING=false
+export ALLOW_INCOMPLETE_EVIDENCE=true  # Only for explicitly acknowledged open items
+chmod +x generate-deliverables.sh
+./generate-deliverables.sh
+
+# Validate integrity and root-only entries, with no source manifest.
+unzip -t Deliverables.zip
+unzip -Z1 Deliverables.zip | grep -Fx \
+  -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
+  printf 'ERROR: archive contains a nested folder or source manifest\n' >&2
+  exit 1
+fi
+
+# Print archive validation, comparison, narration, and open evidence items.
+"$PYTHON" show_deliverables_summary.py
+```
+
+The archive contains `input 1.json` through the current last numbered input plus `final output 1.json`, all at the archive root. Source count is computed by the packager rather than hardcoded. The ZIP is intentionally excluded from Git.
+
+## 10. Preserve evidence and handle interruptions
+
+```bash
+cd "$PROJECT_DIR"
+tar -czf "$HOME/task0-evidence-results.tar.gz" \
+  task0-evidence "$HOME"/task0-*-run-info.json "$HOME"/task0-*-expected-events.csv
+tar -tzf "$HOME/task0-evidence-results.tar.gz" | head -n 40
+```
+
+- If interrupted, verify removal of `Task0-Temporary-DynamoDB-Write-Deny` and restoration of the original async configuration before starting another phase.
+- For an interrupted Candidate A run, replay only its exact run ID after writes are restored. Do not delete or purge unrelated DLQ messages.
+- A stopped replay, quiet log count, or deleted SQS message is not proof of recovery. Reconciliation is the proof.
+- Reuse final latency/cost evidence only when it still matches the measured source and deployment. Do not use the 100-event smoke baseline to overwrite the official 10,000-event control.
+- Keep failures and unverified evidence visible. Archive-generation success does not change the final acceptance decision.
+
+## Command notes
+
+- `EVENT_COUNT=100` deliberately selects `task0-smoke-*` labels and timestamped Phase 2/3 smoke evidence directories.
+- For existing final reports, do not rerun `generate-baseline.sh` or healthy latency samples solely to save time; validate and reuse them.
+- A healthy canary after deny removal is still required because IAM propagation is eventually consistent.
+- If a latency command returns nonzero because the measured maximum exceeds 2,000 ms, retain its report and continue the comparison; do not hide the acceptance failure.
