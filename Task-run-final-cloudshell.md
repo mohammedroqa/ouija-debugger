@@ -484,6 +484,10 @@ unzip -p Deliverables.zip 'deliverables/final output 1.json' | python3 -m json.t
 
 # Map each sequential input JSON back to its original source file.
 unzip -p Deliverables.zip 'deliverables/source-manifest.json' | python3 -m json.tool
+
+# Revalidate the complete archive and print the measured result summary.
+# This runs automatically at the end of generate-deliverables.sh too.
+python3 show_deliverables_summary.py
 ```
 
 Required archive layout (the number of source inputs varies by repository revision):

@@ -477,4 +477,5 @@ printf 'Complete archive contains %s numbered inputs plus the final report.\\n' 
   "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^deliverables/input [0-9]+\\.json$')"
 unzip -Z1 "$ZIP_FILE"
 
-narrate "The final archive has passed JSON validation, required-file checks, and ZIP integrity testing. Review the archived final output 1.json one last time to ensure the figures match the saved reconciliation, latency, alarm, SNS, GitHub, and cost evidence before submitting Deliverables.zip."
+narrate "The final archive has passed JSON validation, required-file checks, and ZIP integrity testing. I now print the measured candidate comparison, final decision, archive checksum, and open evidence items. These outcomes come from the archived report, not hardcoded success values."
+python3 show_deliverables_summary.py
