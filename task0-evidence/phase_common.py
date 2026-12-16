@@ -10,19 +10,14 @@ from typing import Any
 
 
 def expected_exhaustion_count(record: dict[str, Any]) -> int:
-    """Count expected failures using actual service boundaries in each batch."""
+    """Three async attempts per publisher batch, not per incident group.
+
+    The ingest handler stops at its first failed group in an invocation, so
+    additional groups in that invocation do not produce exhaustion records.
+    """
     total = int(record['publishedEvents'])
     batch_size = int(record['batchSize'])
-    group_size = int(record['eventsPerService'])
-    batches = (total + batch_size - 1) // batch_size
-    groups = 0
-    for batch in range(batches):
-        start = batch * batch_size
-        end = min(start + batch_size, total)
-        first_service = start // group_size
-        last_service = (end - 1) // group_size
-        groups += last_service - first_service + 1
-    return 3 * groups
+    return 3 * ((total + batch_size - 1) // batch_size)
 
 
 def source_event_count(log_group: str, stream: str, logs_client: Any) -> int:

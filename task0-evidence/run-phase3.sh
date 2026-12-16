@@ -106,13 +106,13 @@ remove_deny
 wait_for_iam_settle removal
 publish_run "$RUN_LABEL_B-healthy-canary" 1 healthy-canary-publisher.json
 reconcile_to "$EVIDENCE_DIR/candidate-b-healthy-canary.json" 1
-RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE"
+export RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE"
 "$PYTHON" reconcile_task0_run.py --details > "$EVIDENCE_DIR/before-recovery.json"
-RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" recover_task0_missing.py > "$EVIDENCE_DIR/recovery-dry-run.log"
+export RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" recover_task0_missing.py > "$EVIDENCE_DIR/recovery-dry-run.log"
 cat "$EVIDENCE_DIR/recovery-dry-run.log"
-RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" recover_task0_missing.py --execute > "$EVIDENCE_DIR/recovery-execute.log"
+export RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE" "$PYTHON" recover_task0_missing.py --execute > "$EVIDENCE_DIR/recovery-execute.log"
 cat "$EVIDENCE_DIR/recovery-execute.log"
-RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE"
+export RUN_ID="$RUN_ID_CANDIDATE" LOG_STREAM="$LOG_STREAM_CANDIDATE"
 reconcile_to "$EVIDENCE_DIR/after-recovery.json" "$EVENT_COUNT"
 RECOVERY_END_MS=$(date -u +%s%3N)
 "$PYTHON" - "$EVIDENCE_DIR" "$RECOVERY_START_MS" "$RECOVERY_END_MS" "$EVENT_COUNT" <<'PY'

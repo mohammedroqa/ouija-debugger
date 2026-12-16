@@ -137,21 +137,21 @@ For development, set `EVENT_COUNT=1000` (or another positive count) to reduce pu
 ```bash
 # Baseline smoke run, safe with either candidate deployment.
 cd "$PROJECT_DIR/task0-evidence"
-EVENT_COUNT=1000 PYTHON=$(which python3) ./run-phase1.sh
+EVENT_COUNT=1000 PYTHON="$(command -v python3)" ./run-phase1.sh
 
 # Candidate A: deploy the attached DLQ, then run its smoke experiment.
 cd "$PROJECT_DIR"
 npm run deploy -w infra -- --require-approval never --context enableIngestDlq=true
-EVENT_COUNT=1000 PYTHON=$(which python3) task0-evidence/run-phase2.sh
+EVENT_COUNT=1000 PYTHON="$(command -v python3)" task0-evidence/run-phase2.sh
 
 # Candidate B: detach the DLQ, configure the alarm, then run its smoke experiment.
 npm run deploy -w infra -- --require-approval never --context enableIngestDlq=false
-EVENT_COUNT=1000 PYTHON=$(which python3) task0-evidence/run-phase3.sh
+EVENT_COUNT=1000 PYTHON="$(command -v python3)" task0-evidence/run-phase3.sh
 ```
 
 The shared `lib-phase-common.sh` removes duplicated helpers and uses bounded five-second polling, two stable retry checks, and a 15-second pre-failure IAM margin. It requires `AccessDenied` evidence and verifies recovery with a healthy canary and complete reconciliation. IAM changes are eventually consistent; use `IAM_SETTLE_SECONDS=60` for a conservative propagation margin, or `IAM_SETTLE_SECONDS=0` only when the deployment is already settled. A failed canary stops the run rather than treating partial IAM propagation as a broken normal path.
 
-Expected retry counts come from the completed publisher record and actual service-group boundaries. With 1,000 events, 500-event publisher batches, and 40-event service groups, the known three-attempt handler produces **78** exhaustion records. Candidate A waits for all expected failures and both DLQ messages before replay; Candidate B uses the full expected metric count. `EXPECTED_EXHAUSTION_COUNT` can override the calculated value only for a deliberately different deployed handler. A short wait for `500/1000` source events or a temporarily missing healthy canary is normal propagation, not immediate test failure. Pending checks remain quiet and retain full evidence on timeout.
+Expected retry counts are three asynchronous attempts per CloudWatch subscription invocation. The handler stops at its first failed incident group in an invocation, so later groups do not emit additional exhaustion records. With 1,000 events and 500-event publisher batches, the known handler produces **6** exhaustion records. Candidate A waits for all expected failures and both DLQ messages before replay; Candidate B uses the full expected metric count. `EXPECTED_EXHAUSTION_COUNT` can override the calculated value only for a deliberately different deployed handler. A short wait for `500/1000` source events or a temporarily missing healthy canary is normal propagation, not immediate test failure. Pending checks remain quiet and retain full evidence on timeout.
 
 If Ctrl-C interrupts Candidate A, the trap removes the temporary deny but does not delete retained messages. Resolve the queue URL, inspect visible and in-flight messages, and recover only the interrupted run ID. Do not purge the queue or start another run until it is empty. After pulling the fixed scripts and confirming healthy writes, use the existing run-info file:
 
@@ -184,7 +184,7 @@ The runner denies only `PutItem` and `UpdateItem`, checks a failure canary, send
 # Run the baseline from its evidence directory.
 cd "$PROJECT_DIR/task0-evidence"
 chmod +x run-phase1.sh
-$(which python3) ./run-phase1.sh
+PYTHON="$(command -v python3)" ./run-phase1.sh
 
 # Record and inspect the new phase1-XXXXXX evidence directory.
 cat /tmp/ouija-phase1-current
@@ -216,7 +216,7 @@ aws lambda get-function-event-invoke-config --function-name "$INGEST_FN" --regio
 # Run Candidate A. Do not add a failure canary while this DLQ is attached.
 cd "$PROJECT_DIR/task0-evidence"
 chmod +x run-phase2.sh
-$(which python3) ./run-phase2.sh
+PYTHON="$(command -v python3)" ./run-phase2.sh
 
 # Inspect event-level recovery. Queue deletion alone does not prove recovery.
 python3 -m json.tool "$PROJECT_DIR/task0-evidence/phase2/after-replay.json"
@@ -278,7 +278,7 @@ aws cloudwatch describe-alarms --alarm-names "$ALARM_NAME" --region "$AWS_REGION
 # Run Candidate B: metric, alarm, healthy restoration, dry run, and recovery.
 cd "$PROJECT_DIR/task0-evidence"
 chmod +x run-phase3.sh
-$(which python3) ./run-phase3.sh
+PYTHON="$(command -v python3)" ./run-phase3.sh
 
 # Inspect the dry run, execution log, alarm evidence, and reconciliation.
 cat "$PROJECT_DIR/task0-evidence/phase3/recovery-dry-run.log"
@@ -463,7 +463,7 @@ cd "$PROJECT_DIR"
 export REGION="$AWS_REGION"
 export STACK_NAME=OuijaStack
 chmod +x generate-deliverables.sh
-$(which python3) ./generate-deliverables.sh
+./generate-deliverables.sh
 
 # Populate results from measured-results.json and the recommendation.
 # Required: baseline, candidates, latency, costs, volume, run IDs, and decision.

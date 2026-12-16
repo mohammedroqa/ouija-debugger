@@ -62,19 +62,19 @@ def test_quiet_checks_require_progress_then_stability():
 def test_expected_exhaustions_cover_all_smoke_batches_and_groups():
     assert phase_common.expected_exhaustion_count({
         'publishedEvents': 1000, 'batchSize': 500, 'eventsPerService': 40,
-    }) == 78
+    }) == 6
     assert phase_common.expected_exhaustion_count({
         'publishedEvents': 10000, 'batchSize': 500, 'eventsPerService': 40,
-    }) == 780
+    }) == 60
     assert phase_common.expected_exhaustion_count({
         'publishedEvents': 1001, 'batchSize': 500, 'eventsPerService': 40,
-    }) == 81
+    }) == 9
 
 
 def test_explicit_expected_count_does_not_accept_early_quiet_count():
     result = run_bash(
-        "! retry_is_quiet 2 2 20; retry_is_quiet 78 78 1",
-        {"EXPECTED_EXHAUSTION_COUNT": "78"},
+        "! retry_is_quiet 2 2 20; retry_is_quiet 6 6 1",
+        {"EXPECTED_EXHAUSTION_COUNT": "6"},
     )
     assert result.returncode == 0, result.stderr
 
