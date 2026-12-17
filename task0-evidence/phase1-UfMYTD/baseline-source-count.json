@@ -1,0 +1,19 @@
+{
+    "results": [
+        [
+            {
+                "field": "sourceEvents",
+                "value": "100"
+            }
+        ]
+    ],
+    "statistics": {
+        "recordsMatched": 100.0,
+        "recordsScanned": 100.0,
+        "estimatedRecordsSkipped": 1.0,
+        "bytesScanned": 37000.0,
+        "estimatedBytesSkipped": 391.0,
+        "logGroupsScanned": 1.0
+    },
+    "status": "Complete"
+}

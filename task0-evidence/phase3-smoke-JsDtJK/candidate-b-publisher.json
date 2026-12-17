@@ -1,0 +1,22 @@
+Task 0 CloudWatch Logs publisher
+Region: af-south-1
+Source log group: OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
+Run ID / log stream: task0-smoke-b-20261217T022240Z-b743f3
+Events: 100; batch size: 500; events per service: 40
+Published 100/100 events
+
+PUBLISH COMPLETE
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-smoke-b-20261217T022240Z-b743f3",
+  "runId": "task0-smoke-b-20261217T022240Z-b743f3",
+  "expectedEvents": 100,
+  "publishedEvents": 100,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797474160563,
+  "manifest": "/home/overdev/task0-smoke-b-20261217T022240Z-b743f3-expected-events.csv",
+  "createdAtUtc": "2026-12-17T02:22:41.924593+00:00"
+}
+Run information saved to: /home/overdev/task0-smoke-b-20261217T022240Z-b743f3-run-info.json

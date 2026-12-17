@@ -1,0 +1,6 @@
+Region: af-south-1
+Source events for run: 100
+Already persisted IDs: 100
+Missing events selected for recovery: 0
+Mode: EXECUTE
+No missing events found; nothing to recover.

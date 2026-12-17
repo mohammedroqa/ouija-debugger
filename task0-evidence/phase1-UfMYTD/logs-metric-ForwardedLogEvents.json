@@ -1,0 +1,15 @@
+{
+    "Label": "ForwardedLogEvents",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-16T17:56:00-08:00",
+            "Sum": 100.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-16T17:53:00-08:00",
+            "Sum": 1.0,
+            "Unit": "None"
+        }
+    ]
+}

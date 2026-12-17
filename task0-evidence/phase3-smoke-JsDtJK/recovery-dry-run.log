@@ -1,0 +1,28 @@
+Region: af-south-1
+Source events for run: 100
+Already persisted IDs: 0
+Missing events selected for recovery: 100
+Mode: DRY RUN
+First missing correlationIds:
+  task0-smoke-b-20261217T022240Z-b743f3-00001 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00002 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00003 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00004 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00005 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00006 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00007 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00008 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00009 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00010 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00011 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00012 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00013 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00014 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00015 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00016 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00017 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00018 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00019 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+  task0-smoke-b-20261217T022240Z-b743f3-00020 (task0-smoke-b-20261217T022240Z-b743f3-svc-000)
+
+No Lambda invocations were made. Re-run with --execute after restoring DynamoDB access and confirming retries have ended.

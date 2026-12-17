@@ -1,0 +1,30 @@
+{
+    "Label": "Errors",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-16T17:57:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T17:53:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T17:54:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T17:59:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T17:56:00-08:00",
+            "Sum": 2.0,
+            "Unit": "Count"
+        }
+    ]
+}

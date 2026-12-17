@@ -1,0 +1,15 @@
+{
+    "Label": "DeliveryThrottling",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-16T17:56:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-16T17:53:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        }
+    ]
+}

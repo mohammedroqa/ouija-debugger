@@ -1,0 +1,13 @@
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-smoke-a-20261217T020740Z-9c79d4",
+  "runId": "task0-smoke-a-20261217T020740Z-9c79d4",
+  "expectedEvents": 100,
+  "publishedEvents": 100,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797473260373,
+  "manifest": "/home/overdev/task0-smoke-a-20261217T020740Z-9c79d4-expected-events.csv",
+  "createdAtUtc": "2026-12-17T02:07:42.317134+00:00"
+}
