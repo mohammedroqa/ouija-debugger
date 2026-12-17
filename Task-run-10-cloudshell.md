@@ -235,7 +235,7 @@ done
 
 ### Reuse unchanged latency and cost evidence instead of rerunning it
 
-**Read this before running section 9.** `ALLOW_INCOMPLETE_EVIDENCE=true` permits explicitly open items such as unverified SNS receipt or CI evidence; it does **not** fill missing baseline, recovery, latency, cost, run-ID, or decision fields. The generator must not be run against a blank output template.
+**Read this before running section 9.** The generator copies `task0-evidence/phase4/measured-results.json` into the final report automatically; do not create or manually edit a blank `deliverables/final output 1.json`. `ALLOW_INCOMPLETE_EVIDENCE=true` permits only the explicitly documented open items: unverified SNS receipt, unavailable recovery elapsed time, and unavailable CI commit/run references. It does **not** fill missing baseline, recovery, latency, cost, run-ID, or decision fields.
 
 A fresh clone does not include ignored final evidence. Choose **one** of these paths:
 
@@ -469,35 +469,47 @@ nano task0-evidence/phase4/phase4-recommendation.md
 
 ## 9. Generate and verify Deliverables.zip
 
-Run this **only after section 8.3 passes**. If the generator prints “Deliverables are not ready,” do not run `unzip` or the summary utility: no archive was produced. Complete the missing measured evidence and rerun the generator. Do not manually replace nulls with invented values.
+Run this block from the repository root after section 8.3 passes. It is safe to paste into a new CloudShell session: all packaging variables are initialized here. The generator imports the saved Phase 4 measurements, refreshes deployment metadata through CloudShell's AWS credentials, creates the ZIP, and runs the summary validator. No `nano` step or second generator invocation is needed.
+
+The `return`/`exit` guard stops the sequence if generation fails, preventing `unzip` from inspecting a missing or stale archive. `ALLOW_INCOMPLETE_EVIDENCE=true` retains the documented open items; it does not turn them into successes.
 
 ```bash
-cd "$PROJECT_DIR"
-export PYTHON="${PYTHON:-$(command -v python3)}"
+cd "${PROJECT_DIR:-$HOME/ouija-debugger}" || exit 1
+export PROJECT_DIR="$PWD"
+export PYTHON="$(command -v python3)"
+export AWS_REGION="${AWS_REGION:-af-south-1}"
+export AWS_DEFAULT_REGION="$AWS_REGION"
+export AWS_PAGER=""
+export AWS_CLI_AUTO_PROMPT=off
 export REGION="$AWS_REGION"
 export STACK_NAME=OuijaStack
 export OFFLINE_PACKAGING=false
-export ALLOW_INCOMPLETE_EVIDENCE=true  # Only for acknowledged open items
-chmod +x generate-deliverables.sh
-./generate-deliverables.sh
+export ALLOW_INCOMPLETE_EVIDENCE=true
 
-# Do not inspect a nonexistent archive after a failed generator.
-if [[ ! -f Deliverables.zip ]]; then
-  printf 'ERROR: no Deliverables.zip was generated; resolve the generator error first.\n' >&2
-  exit 1
-fi
+# Keep only acknowledged open items. Required measured results, run IDs,
+# latency/cost metrics, and the decision remain mandatory.
+./generate-deliverables.sh || {
+  status=$?
+  printf 'ERROR: generator failed with status %s; no new archive was accepted.\n' "$status" >&2
+  return "$status" 2>/dev/null || exit "$status"
+}
 
-# Validate ZIP integrity and the exact root-only layout.
+[[ -s Deliverables.zip ]] || {
+  printf 'ERROR: Deliverables.zip was not generated.\n' >&2
+  return 1 2>/dev/null || exit 1
+}
+
+# The complete archive has numbered source inputs in addition to these four entries.
 unzip -t Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
   -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
 if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
   printf 'ERROR: archive contains a nested folder or source manifest\n' >&2
-  exit 1
+  return 1 2>/dev/null || exit 1
 fi
 
-# Reprint archive validation, comparison, narration, and open evidence items.
 "$PYTHON" show_deliverables_summary.py
+printf '\nDownload this file through CloudShell Actions -> Download file:\n%s/Deliverables.zip\n' "$PROJECT_DIR"
 ```
 
 The archive contains numbered inputs and `final output 1.json` directly at its root, with no manifest. Source count is computed by the packager. The ZIP remains excluded from Git.

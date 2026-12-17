@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
@@ -48,12 +49,56 @@ def source_inputs() -> list[Path]:
     return selected
 
 
+ALLOW_INCOMPLETE_FIELDS = {
+    'results.candidateA.recoveryTimeMinutes',
+    'results.candidateB.recoveryTimeMinutes',
+    'results.candidateB.snsNotificationReceived',
+    'evidence.githubCommitSha',
+    'evidence.githubActionsRunUrl',
+}
+
+
+def require_measured_evidence(measured: dict) -> None:
+    """Reject incomplete measurements and require documentation for open items."""
+    missing = []
+    for section in ('baseline', 'candidateA', 'candidateB'):
+        for field, value in measured['results'][section].items():
+            if value is None or value == '':
+                missing.append(f'results.{section}.{field}')
+    for section in ('metrics', 'evidence', 'decision'):
+        for field, value in measured[section].items():
+            if value is None or value == '':
+                missing.append(f'{section}.{field}')
+    required_missing = [field for field in missing if field not in ALLOW_INCOMPLETE_FIELDS]
+    if required_missing:
+        raise SystemExit(
+            'Required measured evidence is missing; no ZIP was created: '
+            + ', '.join(required_missing)
+        )
+    if measured['decision'].get('selectedCandidate') not in {'candidateA', 'candidateB', 'neither'}:
+        raise SystemExit('decision.selectedCandidate must be candidateA, candidateB, or neither')
+    open_missing = [field for field in missing if field in ALLOW_INCOMPLETE_FIELDS]
+    allow_incomplete = os.environ.get('ALLOW_INCOMPLETE_EVIDENCE') == 'true'
+    if allow_incomplete and not measured.get('openItems'):
+        raise SystemExit(
+            'ALLOW_INCOMPLETE_EVIDENCE=true requires a nonempty openItems array '
+            'documenting the intentionally incomplete evidence'
+        )
+    if open_missing and not allow_incomplete:
+        raise SystemExit(
+            'Evidence is incomplete; no ZIP was created. Supply actual values or '
+            'set ALLOW_INCOMPLETE_EVIDENCE=true to explicitly package open items: '
+            + ', '.join(open_missing)
+        )
+
+
 def main() -> None:
     for required in (MEASURED_FILE, OUTPUT_FILE):
         if not required.is_file():
             raise SystemExit(f'Missing required evidence: {required.relative_to(ROOT)}')
 
     measured = read_json(MEASURED_FILE)
+    require_measured_evidence(measured)
     report = read_json(OUTPUT_FILE)
     report['results'] = measured['results']
     report['metrics'] = measured['metrics']
@@ -79,19 +124,8 @@ def main() -> None:
     OUTPUT_FILE.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     json.loads(OUTPUT_FILE.read_text(encoding='utf-8'))
 
-    if os.environ.get('ALLOW_INCOMPLETE_EVIDENCE') != 'true':
-        missing = []
-        for field in ('githubCommitSha', 'githubActionsRunUrl'):
-            if not report['evidence'].get(field):
-                missing.append(f'evidence.{field}')
-        if report['results']['candidateB'].get('snsNotificationReceived') is None:
-            missing.append('results.candidateB.snsNotificationReceived')
-        if missing:
-            raise SystemExit(
-                'Evidence is incomplete; no ZIP was created. Supply actual values or '
-                'set ALLOW_INCOMPLETE_EVIDENCE=true to explicitly package open items: '
-                + ', '.join(missing)
-            )
+    if os.environ.get('ALLOW_INCOMPLETE_EVIDENCE') == 'true':
+        print('Packaging explicitly documented open evidence items; required measurements are complete.')
 
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     source_files = source_inputs()
@@ -107,14 +141,19 @@ def main() -> None:
     for index, source in enumerate(source_files, start=4):
         (INPUT_DIR / f'input {index}.json').write_bytes((ROOT / source).read_bytes())
 
-    with zipfile.ZipFile(ZIP_FILE, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
+    temporary_zip = Path(sys.argv[1]) if len(sys.argv) > 1 else ZIP_FILE
+    if temporary_zip == ZIP_FILE:
+        raise SystemExit('Refusing to write Deliverables.zip directly; provide a temporary archive path')
+    temporary_zip.parent.mkdir(parents=True, exist_ok=True)
+    temporary_zip.unlink(missing_ok=True)
+    with zipfile.ZipFile(temporary_zip, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in required_inputs:
             archive.write(path, path.name)
         for index, source in enumerate(source_files, start=4):
             archive.write(ROOT / source, f'input {index}.json')
         archive.write(OUTPUT_FILE, OUTPUT_FILE.name)
 
-    with zipfile.ZipFile(ZIP_FILE) as archive:
+    with zipfile.ZipFile(temporary_zip) as archive:
         assert archive.testzip() is None
         entries = archive.namelist()
         assert 'final output 1.json' in entries
@@ -124,7 +163,7 @@ def main() -> None:
         for index, source in enumerate(source_files, start=4):
             assert f'input {index}.json' in entries, source
 
-    print(f'Created {ZIP_FILE}')
+    print(f'Validated temporary archive: {temporary_zip}')
     print(f'Packaged {len(source_files)} source files as input 4 through input {len(source_files) + 3}')
     print(f'Final report: deliverables/final output 1.json')
     print(f'Decision: {report["decision"]["selectedCandidate"]}')

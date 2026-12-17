@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
-from package_deliverables import source_inputs
+from package_deliverables import read_json, require_measured_evidence, source_inputs
 from show_deliverables_summary import candidate_checks, outcome, print_summary, validate_archive
 
 
@@ -62,5 +62,28 @@ def test_summary_validator_rejects_nested_layout_and_manifest(tmp_path):
         validate_archive(tmp_path, tmp_path / 'Deliverables.zip')
     except AssertionError as error:
         assert 'Manifest file must not be packaged' in str(error)
+
+
+def test_open_evidence_requires_explicit_opt_in(monkeypatch):
+    measured = read_json(ROOT / 'task0-evidence/phase4/measured-results.json')
+    monkeypatch.delenv('ALLOW_INCOMPLETE_EVIDENCE', raising=False)
+    try:
+        require_measured_evidence(measured)
+    except SystemExit as error:
+        assert 'results.candidateB.snsNotificationReceived' in str(error)
     else:
-        raise AssertionError('Manifest file was not rejected')
+        raise AssertionError('Open evidence was packaged without explicit opt-in')
+    monkeypatch.setenv('ALLOW_INCOMPLETE_EVIDENCE', 'true')
+    require_measured_evidence(measured)
+
+
+def test_required_measurement_is_rejected_even_when_open_items_are_allowed(monkeypatch):
+    measured = read_json(ROOT / 'task0-evidence/phase4/measured-results.json')
+    measured['results']['baseline']['sourceEvents'] = None
+    monkeypatch.setenv('ALLOW_INCOMPLETE_EVIDENCE', 'true')
+    try:
+        require_measured_evidence(measured)
+    except SystemExit as error:
+        assert 'results.baseline.sourceEvents' in str(error)
+    else:
+        raise AssertionError('Missing required measurement was accepted')

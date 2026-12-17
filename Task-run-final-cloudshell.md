@@ -453,53 +453,47 @@ python3 reconcile_task0_run.py --details | tee task0-evidence/phase4/healthy-rec
 
 ## 9. Generate and inspect the evidence package
 
-The generator collects live AWS metadata by default. If credentials are unavailable but the saved deployment metadata and measured evidence have already been validated, use `OFFLINE_PACKAGING=true` explicitly. This preserves those values and records `packagingMode=offline-preserved-deployment-metadata`; it does not claim a fresh AWS check or rerun experiments.
+The generator collects live AWS metadata by default and copies `task0-evidence/phase4/measured-results.json` into the final report automatically. If saved deployment metadata and measured evidence have already been validated, use `OFFLINE_PACKAGING=true` explicitly. Offline mode requires only the three saved metadata inputs, not a previous output template, and records `packagingMode=offline-preserved-deployment-metadata`; it does not claim a fresh AWS check or rerun experiments.
 
 All numbered inputs and `final output 1.json` are placed directly under the local `deliverables/` directory. Inside `Deliverables.zip`, they are at the archive root: there is no nested folder and no `source-manifest.json`. Source-to-input mapping remains in `package_deliverables.py` for validation.
 
+Paste this block after Phase 4 has produced and validated `measured-results.json`. It creates the report from those saved measurements in one generator invocation; there is no blank-template or manual `nano` step.
+
 ```bash
-# Generate the required inputs and initial result template.
-cd "$PROJECT_DIR"
+cd "${PROJECT_DIR:-$HOME/ouija-debugger}" || exit 1
+export PROJECT_DIR="$PWD"
+export PYTHON="$(command -v python3)"
+export AWS_REGION="${AWS_REGION:-af-south-1}"
+export AWS_DEFAULT_REGION="$AWS_REGION"
+export AWS_PAGER=""
+export AWS_CLI_AUTO_PROMPT=off
 export REGION="$AWS_REGION"
 export STACK_NAME=OuijaStack
-chmod +x generate-deliverables.sh
-./generate-deliverables.sh
-
-# Populate results from measured-results.json and the recommendation.
-# Required: baseline, candidates, latency, costs, volume, run IDs, and decision.
-# Required only when actually available: SNS receipt and GitHub Actions run URL.
-nano "deliverables/final output 1.json"
-
-# Validate JSON before asking the generator to package it.
-python3 -m json.tool "deliverables/final output 1.json" >/dev/null
-
-# If evidence is intentionally incomplete, set this explicitly, not silently.
-# Measured results, run IDs, and the decision remain mandatory.
+export OFFLINE_PACKAGING=false
 export ALLOW_INCOMPLETE_EVIDENCE=true
-# Only when live AWS metadata cannot be refreshed, explicitly preserve the
-# previously validated deployment metadata instead of querying AWS.
-export OFFLINE_PACKAGING=false  # Set true only for explicitly preserved metadata.
-./generate-deliverables.sh
 
-# Test ZIP integrity and verify the required entries.
+# CloudShell refreshes live metadata. To preserve previously validated metadata
+# instead, set OFFLINE_PACKAGING=true; inputs 1 through 3 must already exist.
+./generate-deliverables.sh || {
+  status=$?
+  printf 'ERROR: generator failed with status %s; no new archive was accepted.\n' "$status" >&2
+  return "$status" 2>/dev/null || exit "$status"
+}
+
+[[ -s Deliverables.zip ]] || {
+  printf 'ERROR: Deliverables.zip was not generated.\n' >&2
+  return 1 2>/dev/null || exit 1
+}
 unzip -t Deliverables.zip
-unzip -l Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
-  -e 'input 1.json' \
-  -e 'input 2.json' \
-  -e 'input 3.json' \
-  -e 'final output 1.json'
-if unzip -Z1 Deliverables.zip | grep -Eq '/'; then
-  printf 'ERROR: ZIP files must be at the archive root\n' >&2
-  exit 1
+  -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
+  printf 'ERROR: archive contains a nested folder or source manifest\n' >&2
+  return 1 2>/dev/null || exit 1
 fi
 
-# Confirm the archived report contains all Phase 4 measurements and the decision.
-unzip -p Deliverables.zip 'final output 1.json' | python3 -m json.tool
-
-# Validate all inputs and the complete output, then print the comparison and
-# a short narration of the actual result. This also runs after the generator.
-python3 show_deliverables_summary.py
+"$PYTHON" show_deliverables_summary.py
+printf '\nDownload this file through CloudShell Actions -> Download file:\n%s/Deliverables.zip\n' "$PROJECT_DIR"
 ```
 
 Required archive layout (the number of source inputs varies by repository revision):

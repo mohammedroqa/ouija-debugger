@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ouija Debugger - Task 0 final evidence generator and ZIP packager.
-# Run only after completing all four phases and entering measured results in deliverables/final output 1.json.
+# Run after Phase 4 has produced task0-evidence/phase4/measured-results.json.
+# Saved measured results populate the final report automatically; no manual template editing is needed.
 
 set -Eeuo pipefail
 
@@ -30,7 +31,18 @@ INPUT_DIR="$OUTPUT_DIR"
 OUTPUT_FILE="$OUTPUT_DIR/final output 1.json"  # Final evidence report
 ZIP_FILE="$PROJECT_DIR/Deliverables.zip"
 ZIP_TMP="$PROJECT_DIR/Deliverables.tmp.zip"
-OUTPUT_TEMPLATE_CREATED=false
+MEASURED_FILE="$PROJECT_DIR/task0-evidence/phase4/measured-results.json"
+OFFLINE_PACKAGING="${OFFLINE_PACKAGING:-false}"
+ALLOW_INCOMPLETE_EVIDENCE="${ALLOW_INCOMPLETE_EVIDENCE:-false}"
+
+case "$OFFLINE_PACKAGING" in
+  true|false) ;;
+  *) fail "OFFLINE_PACKAGING must be true or false." ;;
+esac
+case "$ALLOW_INCOMPLETE_EVIDENCE" in
+  true|false) ;;
+  *) fail "ALLOW_INCOMPLETE_EVIDENCE must be true or false." ;;
+esac
 
 cleanup() {
   rm -f "$ZIP_TMP"
@@ -53,18 +65,32 @@ if [[ -d "$OUTPUT_DIR/input" ]]; then
 fi
 
 narrate "I check for AWS CLI, jq, zip, unzip, and Python 3 in this terminal. AWS CLI retrieves the deployed account and resource values, jq creates and updates structured JSON safely, Python validates JSON syntax, and ZIP tools build and inspect the final archive."
-for command_name in aws jq zip unzip python3; do
+for command_name in jq zip unzip python3; do
   command -v "$command_name" >/dev/null 2>&1 || fail "Required command is missing: $command_name"
 done
+if [[ "$OFFLINE_PACKAGING" != true ]]; then
+  command -v aws >/dev/null 2>&1 || fail "Required command is missing: aws"
+fi
 
-narrate "I ask AWS STS for the account authenticated in this terminal, then read the ApiUrl output from OuijaStack in the selected Region. This makes the final evidence refer to the actual deployment rather than a copied account ID or guessed API URL."
-if [[ "${OFFLINE_PACKAGING:-false}" == true ]]; then
-  narrate "Offline packaging is explicitly enabled. I preserve the existing AWS metadata and measured results; this does not revalidate live AWS state."
-  for metadata_file in "$INPUT_DIR/input 1.json" "$INPUT_DIR/input 2.json" "$INPUT_DIR/input 3.json" "$OUTPUT_FILE"; do
-    [[ -f "$metadata_file" ]] || fail "Offline packaging requires existing metadata: $metadata_file"
+[[ -f "$MEASURED_FILE" ]] || fail "Missing measured evidence: $MEASURED_FILE. Complete Phase 4 or restore a validated evidence archive before packaging."
+if [[ "$ALLOW_INCOMPLETE_EVIDENCE" == true ]]; then
+  [[ "$(jq -r '.openItems | type == "array" and length > 0' "$MEASURED_FILE")" == true ]] ||
+    fail "ALLOW_INCOMPLETE_EVIDENCE=true requires a nonempty openItems array documenting the intentionally incomplete evidence."
+fi
+
+narrate "I collect live deployment metadata by default. With explicit offline packaging, I instead preserve previously saved metadata and measured evidence; this does not revalidate live AWS state."
+if [[ "$OFFLINE_PACKAGING" == true ]]; then
+  for metadata_file in "$INPUT_DIR/input 1.json" "$INPUT_DIR/input 2.json" "$INPUT_DIR/input 3.json"; do
+    [[ -f "$metadata_file" ]] || fail "Offline packaging requires saved metadata: $metadata_file. Run once with OFFLINE_PACKAGING=false in CloudShell or restore a validated deliverables directory."
   done
-  ACCOUNT_ID="$(jq -r '.accountId' "$INPUT_DIR/input 1.json")"
-  API_URL="$(jq -r '.apiUrl' "$INPUT_DIR/input 2.json")"
+  ACCOUNT_ID="$(jq -r '.accountId // empty' "$INPUT_DIR/input 1.json")"
+  API_URL="$(jq -r '.apiUrl // empty' "$INPUT_DIR/input 2.json")"
+  REGION="$(jq -r '.region // empty' "$INPUT_DIR/input 1.json")"
+  STACK_NAME="$(jq -r '.stackName // empty' "$INPUT_DIR/input 2.json")"
+  SOURCE_LOG_GROUP="$(jq -r '.sourceLogGroup // empty' "$INPUT_DIR/input 2.json")"
+  for metadata_value in ACCOUNT_ID API_URL REGION STACK_NAME SOURCE_LOG_GROUP; do
+    [[ -n "${!metadata_value}" ]] || fail "Offline metadata is missing $metadata_value. Refresh it in CloudShell with OFFLINE_PACKAGING=false."
+  done
 else
 ACCOUNT_ID="$(aws sts get-caller-identity --region "$REGION" --query 'Account' --output text)"
 API_URL="$(aws cloudformation describe-stacks \
@@ -128,10 +154,9 @@ if [[ -f "$OUTPUT_FILE" ]] && ! jq -e '(.results.baseline != null) and (.results
   narrate "I found a final output 1.json that does not contain the current phase-results structure. I preserve it as a legacy backup in the repository root and create a fresh evidence template, rather than silently reusing old fixed success values."
   mv "$OUTPUT_FILE" "$LEGACY_BACKUP"
   printf 'Legacy report preserved at: %s\n' "$LEGACY_BACKUP"
-  OUTPUT_TEMPLATE_CREATED=true
 fi
 
-if [[ "${OFFLINE_PACKAGING:-false}" != true ]]; then
+if [[ "$OFFLINE_PACKAGING" != true ]]; then
   narrate "I generate input 1.json beside the final output in deliverables/. It records the verified project identity, AWS account and Region, primary ingestion path, and the acceptance limits that guide the four phases. These are requirements, not claims that the tests have passed."
 jq -n \
   --arg project "ouija-debugger" \
@@ -218,8 +243,12 @@ fi
 # Remove obsolete hyphenated input aliases after generating the new filenames.
 rm -f "$INPUT_DIR/input-1.json" "$INPUT_DIR/input-2.json" "$INPUT_DIR/input-3.json"
 
-if [[ ! -f "$OUTPUT_FILE" ]]; then
-  narrate "I create final output 1.json as an evidence template because no report exists yet. All test outcomes, latency values, cost estimates, run references, and the final decision are left null. The template does not mark any phase complete or any acceptance limit as passed."
+if [[ ! -f "$OUTPUT_FILE" || "$OFFLINE_PACKAGING" == true ]]; then
+  if [[ "$OFFLINE_PACKAGING" == true ]]; then
+    narrate "I rebuild the final report from the preserved deployment metadata and saved Phase 4 measurements. No previous output template is required."
+  else
+    narrate "I create final output 1.json from the deployment metadata and saved Phase 4 measurements. No manual template editing is required."
+  fi
   jq -n \
     --arg timestamp "$TIMESTAMP" \
     --arg runId "$RUN_ID" \
@@ -311,16 +340,8 @@ if [[ ! -f "$OUTPUT_FILE" ]]; then
       },
       notes: "Enter actual results from the four phases. Use measured values, preserve failures as failures, and do not claim acceptance until evidence supports it."
     }' > "$OUTPUT_FILE"
-  OUTPUT_TEMPLATE_CREATED=true
 else
-  if [[ "${OFFLINE_PACKAGING:-false}" == true ]]; then
-    narrate "I preserve the previously collected deployment metadata in offline mode and refresh the report only from the saved measured results."
-    jq --arg timestamp "$TIMESTAMP" \
-      '.metadataUpdatedAt = $timestamp | .packagingMode = "offline-preserved-deployment-metadata"' \
-      "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
-    mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
-  else
-  narrate "I found an existing final output 1.json, so I preserve its measured results and decision. I update only the deployment metadata from the live AWS account and stack, leaving the experiment results untouched."
+  narrate "I preserve the report structure and update only its deployment metadata. Saved Phase 4 measurements replace the results, metrics, evidence, and decision below."
   jq --arg timestamp "$TIMESTAMP" \
     --arg stackName "$STACK_NAME" \
     --arg sourceLogGroup "$SOURCE_LOG_GROUP" \
@@ -340,19 +361,24 @@ else
      | .metadataUpdatedAt = $timestamp' \
     "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
   mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
-  fi
 fi
 
-if [[ -f "$PROJECT_DIR/task0-evidence/phase4/measured-results.json" ]]; then
-  jq --slurpfile measured "$PROJECT_DIR/task0-evidence/phase4/measured-results.json" '
+if [[ "$OFFLINE_PACKAGING" == true ]]; then
+  jq '.packagingMode = "offline-preserved-deployment-metadata"' \
+    "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
+else
+  jq 'del(.packagingMode)' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
+fi
+mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
+
+jq --slurpfile measured "$MEASURED_FILE" '
     .results = $measured[0].results
     | .metrics = $measured[0].metrics
     | .evidence = $measured[0].evidence
     | .decision = $measured[0].decision
-    | .openItems = ($measured[0].openItems // [])
-  ' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
-  mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
-fi
+  | .openItems = ($measured[0].openItems // [])
+' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
+mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 
 narrate "I validate input 1.json, input 2.json, input 3.json, and final output 1.json with Python's JSON parser. This catches malformed files before they can enter the final archive."
 for json_file in \
@@ -405,7 +431,7 @@ MISSING_FIELDS="$(jq -r '
   | .[0]
 ' "$OUTPUT_FILE")"
 if [[ -n "$MISSING_FIELDS" ]]; then
-  if [[ "${ALLOW_INCOMPLETE_EVIDENCE:-false}" == true ]]; then
+  if [[ "$ALLOW_INCOMPLETE_EVIDENCE" == true ]]; then
     # Null SNS receipt, CI references, and recovery elapsed times may be explicit
     # open items. All measured results, run IDs, and the decision remain required.
     REMAINING_FIELDS="$(jq -nr --argjson existing "$(jq -n --args '$ARGS.positional' $MISSING_FIELDS)" '
@@ -422,16 +448,13 @@ if [[ -n "$MISSING_FIELDS" ]]; then
   fi
 fi
 if [[ -n "$MISSING_FIELDS" ]]; then
-  printf '\nDeliverables are not ready for final packaging. Complete these fields in deliverables/final output 1.json:\n'
-  printf '  - %s\n' $MISSING_FIELDS
-  printf '\nThe three input files and output template have been created or updated. Enter the measured evidence, save final output 1.json, and run this script again. No ZIP archive was created.\n'
-  if [[ "$OUTPUT_TEMPLATE_CREATED" == true ]]; then
-    exit 0
-  fi
+  printf '\nDeliverables are not ready for final packaging. Missing measured fields in %s:\n' "${MEASURED_FILE#"$PROJECT_DIR"/}" >&2
+  printf '  - %s\n' $MISSING_FIELDS >&2
+  printf '\nComplete or restore the Phase 4 measured evidence, then rerun this script. No ZIP archive was created or accepted for submission.\n' >&2
   exit 2
 fi
 
-narrate "All required results and references are present. I create Deliverables.zip with inputs and output at the archive root, using a temporary file so an incomplete ZIP cannot replace the previous package."
+narrate "All required results and references are present. The Python packager builds a temporary complete archive containing every maintained source input. The previous package is replaced only after the new archive passes integrity and root-layout checks."
 jq ' .status = "evidence-collected" ' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
 mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 python3 -m json.tool "$OUTPUT_FILE" >/dev/null
@@ -442,31 +465,10 @@ case "$SELECTED_CANDIDATE" in
   *) fail "decision.selectedCandidate must be candidateA, candidateB, or neither." ;;
 esac
 
-rm -f "$ZIP_TMP"
-python3 - "$ZIP_TMP" "$INPUT_DIR" "$OUTPUT_FILE" <<'PY'
-from pathlib import Path
-import sys
-from zipfile import ZipFile
-
-archive_path, input_dir, output_file = map(Path, sys.argv[1:])
-with ZipFile(archive_path, 'w') as archive:
-    for number in (1, 2, 3):
-        path = input_dir / f'input {number}.json'
-        archive.write(path, path.name)
-    archive.write(output_file, output_file.name)
-PY
-
-narrate "I test the temporary ZIP archive and verify that all three input files and final output 1.json are inside it. Only after the archive passes these checks do I move it to the final Deliverables.zip name."
-unzip -t "$ZIP_TMP"
-for required_entry in \
-  "input 1.json" \
-  "input 2.json" \
-  "input 3.json" \
-  "final output 1.json"; do
-  unzip -Z1 "$ZIP_TMP" | grep -Fxq "$required_entry" || fail "Archive is missing required file: $required_entry"
-done
+# Build and validate the complete temporary archive before replacing the previous package.
+python3 package_deliverables.py "$ZIP_TMP"
 if unzip -Z1 "$ZIP_TMP" | grep -Eq '/'; then
-  fail 'Archive entries must be at the root, with no nested folder.'
+  fail 'Complete archive contains a forbidden nested folder.'
 fi
 mv "$ZIP_TMP" "$ZIP_FILE"
 
@@ -475,16 +477,7 @@ printf 'Task 0 deliverables packaged successfully\n'
 printf '==========================================\n'
 printf 'Account: %s\nRegion: %s\nStack: %s\nAPI URL: %s\nArchive: %s\n' \
   "$ACCOUNT_ID" "$REGION" "$STACK_NAME" "$API_URL" "$ZIP_FILE"
-unzip -l "$ZIP_FILE"
-
-# Add every maintained source input beside the final report with no manifest file.
-# The Python packager replaces this metadata-only ZIP with the complete archive.
-python3 package_deliverables.py
-unzip -t "$ZIP_FILE" >/dev/null
-if unzip -Z1 "$ZIP_FILE" | grep -Eq '/'; then
-  fail 'Complete archive contains a forbidden nested folder.'
-fi
-printf 'Complete archive contains %s numbered inputs plus the final report.\\n' \
+printf 'Complete archive contains %s numbered inputs plus the final report.\n' \
   "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^input [0-9]+\.json$')"
 unzip -Z1 "$ZIP_FILE"
 
