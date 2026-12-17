@@ -233,47 +233,61 @@ PY
 done
 ```
 
-### Reuse unchanged latency and final evidence instead of rerunning it
+### Reuse unchanged latency and cost evidence instead of rerunning it
 
-When source and deployment have not changed, reuse already measured final reports. Validate their run IDs and 100-observation counts before use. A maximum over 2,000 ms is a measured failure, not a command that must return zero.
+**Read this before running section 9.** `ALLOW_INCOMPLETE_EVIDENCE=true` permits explicitly open items such as unverified SNS receipt or CI evidence; it does **not** fill missing baseline, recovery, latency, cost, run-ID, or decision fields. The generator must not be run against a blank output template.
 
-First verify that the evidence is actually present in this CloudShell. If it is absent or its deployment/code differs, follow the **measurement and packaging steps in `Task-run-final-cloudshell.md` instead of the reuse commands below**.
+A fresh clone does not include ignored final evidence. Choose **one** of these paths:
+
+1. **Reuse a validated evidence archive:** upload and extract it into `$PROJECT_DIR`, then run the validation below. No AWS cost query or repeated measurement is needed.
+2. **Generate final evidence:** complete Phase 4 and the measured-result/decision steps in `Task-run-final-cloudshell.md`, then return here. A 100-event smoke run is not a substitute for this final evidence.
+
+The reusable evidence archive must include `task0-evidence/phase4/measured-results.json`, the three final reconciliations, both latency reports, duration and cost inputs, pricing inputs, and the Phase 3 alarm evidence. If any required file is missing, stop and use the second path rather than generating an incomplete ZIP.
 
 ```bash
 cd "$PROJECT_DIR"
+export PYTHON="${PYTHON:-$(command -v python3)}"
 "$PYTHON" - <<'PY'
 import json
 from pathlib import Path
-root = Path('task0-evidence/phase4')
+root = Path('task0-evidence')
 required = [
-    root / name for name in (
-        'measured-results.json', 'cost-estimate.json',
-        'baseline-final-reconciliation.json',
-        'a-final-reconciliation.json', 'b-final-reconciliation.json',
-        'latency-a-report.json', 'latency-b-report.json',
-    )
+    root / 'phase4/measured-results.json',
+    root / 'phase4/baseline-final-reconciliation.json',
+    root / 'phase4/a-final-reconciliation.json',
+    root / 'phase4/b-final-reconciliation.json',
+    root / 'phase4/latency-a-report.json',
+    root / 'phase4/latency-b-report.json',
+    root / 'phase4/latency-lambda-duration.json',
+    root / 'phase4/cost-estimate.json',
+    root / 'phase3/alarm-after-failure.json',
+    root / 'phase3/alarm-history.json',
 ]
+required += [root / 'phase4' / name for name in (
+    'pricing-lambda-serverless.json', 'pricing-lambda-duration.json',
+    'pricing-dynamodb-units.json', 'pricing-sqs-products.json',
+    'pricing-cloudwatch-af-south-1-page1.json', 'pricing-sns-af-south-1.json',
+)]
 for path in required:
     if not path.is_file():
-        raise SystemExit(f'Missing reusable evidence: {path}; use the full measurement steps')
+        raise SystemExit(f'Missing required evidence: {path}; complete Phase 4 first')
 for name in ('latency-a-report.json', 'latency-b-report.json'):
-    report = json.loads((root / name).read_text())
+    report = json.loads((root / 'phase4' / name).read_text())
     assert report['observations'] == 100, report
     print(name, report['runId'], 'maxMs=', report['maxMs'], 'passes=', report['maxMs'] < 2000)
 for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json', 'b-final-reconciliation.json'):
-    report = json.loads((root / name).read_text())
+    report = json.loads((root / 'phase4' / name).read_text())
     print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
-PY
-
-# Reuse the saved duration and cost evidence. Do not replace it with an empty
-# 15-minute CloudWatch window when no new healthy sample was collected.
-"$PYTHON" - task0-evidence/phase4/latency-lambda-duration.json <<'PY'
-import json, sys
-report = json.load(open(sys.argv[1]))
-points = report.get('Datapoints', [])
-assert len(points) == 1 and 0 < points[0].get('Average', 0) < 2000, report
+duration = json.loads((root / 'phase4/latency-lambda-duration.json').read_text())
+points = duration.get('Datapoints', [])
+assert len(points) == 1 and 0 < points[0].get('Average', 0) < 2000, duration
 print('Reusing measured Lambda duration:', points[0])
 PY
+```
+
+After validating the evidence, run the cost calculator only if you need to recalculate from those saved duration and pricing inputs. Do not replace them with an empty 15-minute CloudWatch window.
+
+```bash
 "$PYTHON" task0-evidence/calculate-phase4-cost.py
 ```
 
@@ -360,8 +374,11 @@ PY
 
 ### 8.3 Verify final evidence before packaging
 
+`nano` is optional here; do not manually invent values. Populate `measured-results.json` from the actual reconciliation, latency, cost, and run-info records. If it still contains nulls for required measured fields, stop and complete Phase 4.
+
 ```bash
 cd "$PROJECT_DIR"
+export PYTHON="${PYTHON:-$(command -v python3)}"
 for required in \
   task0-evidence/phase4/measured-results.json \
   task0-evidence/phase4/baseline-final-reconciliation.json \
@@ -380,6 +397,38 @@ for required in \
   }
 done
 
+"$PYTHON" - task0-evidence/phase4/measured-results.json <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+required = {
+    'results.baseline.sourceEvents': report['results']['baseline']['sourceEvents'],
+    'results.baseline.persistedBeforeRecovery': report['results']['baseline']['persistedBeforeRecovery'],
+    'results.baseline.missingBeforeRecovery': report['results']['baseline']['missingBeforeRecovery'],
+    'results.baseline.alertRaised': report['results']['baseline']['alertRaised'],
+    'results.candidateA.sourceEvents': report['results']['candidateA']['sourceEvents'],
+    'results.candidateA.dlqMessagesReceived': report['results']['candidateA']['dlqMessagesReceived'],
+    'results.candidateA.persistedAfterReplay': report['results']['candidateA']['persistedAfterReplay'],
+    'results.candidateB.sourceEvents': report['results']['candidateB']['sourceEvents'],
+    'results.candidateB.persistedAfterManualRecovery': report['results']['candidateB']['persistedAfterManualRecovery'],
+    'metrics.healthyPathLatencyMsCandidateA': report['metrics']['healthyPathLatencyMsCandidateA'],
+    'metrics.healthyPathLatencyMsCandidateB': report['metrics']['healthyPathLatencyMsCandidateB'],
+    'metrics.estimatedDailySpendUsdCandidateA': report['metrics']['estimatedDailySpendUsdCandidateA'],
+    'metrics.estimatedDailySpendUsdCandidateB': report['metrics']['estimatedDailySpendUsdCandidateB'],
+    'metrics.productionEventsPerDayAssumption': report['metrics']['productionEventsPerDayAssumption'],
+    'evidence.baselineRunId': report['evidence']['baselineRunId'],
+    'evidence.candidateARunId': report['evidence']['candidateARunId'],
+    'evidence.candidateBRunId': report['evidence']['candidateBRunId'],
+    'decision.selectedCandidate': report['decision']['selectedCandidate'],
+    'decision.rationale': report['decision']['rationale'],
+}
+missing = [name for name, value in required.items() if value is None or value == '']
+if missing:
+    raise SystemExit('Complete measured evidence before packaging: ' + ', '.join(missing))
+if report['decision']['selectedCandidate'] not in {'candidateA', 'candidateB', 'neither'}:
+    raise SystemExit('Invalid final decision')
+print('Required measured results and decision are present.')
+PY
+
 for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
   task0-evidence/phase4/latency-{a,b}-report.json \
   task0-evidence/phase4/cost-estimate.json; do
@@ -387,23 +436,30 @@ for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
   "$PYTHON" -m json.tool "$file" | head -n 20
 done
 
-# Only after reviewing the selected evidence, preserve the actual decision.
+# Only after reviewing actual evidence, optionally refine the recommendation.
 nano task0-evidence/phase4/measured-results.json
 nano task0-evidence/phase4/phase4-recommendation.md
 ```
 
 ## 9. Generate and verify Deliverables.zip
 
-Run this once after the evidence is complete. Live AWS metadata is the default. Use offline mode only when intentionally preserving previously validated metadata.
+Run this **only after section 8.3 passes**. If the generator prints “Deliverables are not ready,” do not run `unzip` or the summary utility: no archive was produced. Complete the missing measured evidence and rerun the generator. Do not manually replace nulls with invented values.
 
 ```bash
 cd "$PROJECT_DIR"
+export PYTHON="${PYTHON:-$(command -v python3)}"
 export REGION="$AWS_REGION"
 export STACK_NAME=OuijaStack
 export OFFLINE_PACKAGING=false
 export ALLOW_INCOMPLETE_EVIDENCE=true  # Only for acknowledged open items
 chmod +x generate-deliverables.sh
 ./generate-deliverables.sh
+
+# Do not inspect a nonexistent archive after a failed generator.
+if [[ ! -f Deliverables.zip ]]; then
+  printf 'ERROR: no Deliverables.zip was generated; resolve the generator error first.\n' >&2
+  exit 1
+fi
 
 # Validate ZIP integrity and the exact root-only layout.
 unzip -t Deliverables.zip
