@@ -322,7 +322,7 @@ export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-in
   printf 'No healthy publisher record found. Inspect task0-evidence/phase4/healthy-publisher.json\n' >&2
   exit 1
 }
-export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
+export RUN_ID="$(python3 -c 'import json,os; print(json.load(open(os.environ["RUN_INFO"]))["runId"])')"
 export LOG_STREAM="$RUN_ID"
 printf 'Healthy run: %s\n' "$RUN_ID"
 
