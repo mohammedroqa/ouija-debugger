@@ -303,8 +303,34 @@ Run these from the repository root. Do not continue with failure injection or re
 
 ```bash
 cd "$PROJECT_DIR"
-export AWS_REGION AWS_DEFAULT_REGION AWS_PAGER AWS_CLI_AUTO_PROMPT
-export PYTHON LOG_GROUP INGEST_LOG_GROUP ROLE_NAME TABLE_NAME QUEUE_URL INGEST_FN
+export AWS_REGION="${AWS_REGION:-af-south-1}"
+export AWS_DEFAULT_REGION="$AWS_REGION"
+export AWS_PAGER=""
+export AWS_CLI_AUTO_PROMPT=off
+export PYTHON="${PYTHON:-$(command -v python3)}"
+export INGEST_FN="${INGEST_FN:-ouija-ingest-fn}"
+export TABLE_NAME="${TABLE_NAME:-ouija-incidents}"
+export POLICY_NAME="${POLICY_NAME:-Task0-Temporary-DynamoDB-Write-Deny}"
+
+# Re-resolve required shell state if this section runs in a new CloudShell.
+if [[ -z "${ROLE_NAME:-}" ]]; then
+  ROLE_ARN="$(aws lambda get-function-configuration --function-name "$INGEST_FN" \
+    --region "$AWS_REGION" --query Role --output text)"
+  export ROLE_NAME="${ROLE_ARN##*/}"
+fi
+export LOG_GROUP="${LOG_GROUP:-$(aws lambda get-function-configuration --function-name ouija-victim-fn --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+export INGEST_LOG_GROUP="${INGEST_LOG_GROUP:-$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+if [[ -z "${QUEUE_URL:-}" ]]; then
+  export ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+  export QUEUE_URL="https://sqs.$AWS_REGION.amazonaws.com/$ACCOUNT_ID/ouija-ingest-dlq"
+fi
+for required in ROLE_NAME LOG_GROUP INGEST_LOG_GROUP TABLE_NAME QUEUE_URL; do
+  [[ -n "${!required}" && "${!required}" != None ]] || {
+    printf 'Cannot continue: %s is unresolved.\n' "$required" >&2
+    exit 1
+  }
+done
+printf 'Using role: %s\n' "$ROLE_NAME"
 
 aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
 if aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text | grep -Fxq True; then
