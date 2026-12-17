@@ -1,0 +1,55 @@
+{
+    "Label": "Errors",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-15T12:46:00-08:00",
+            "Sum": 11.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:42:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:47:00-08:00",
+            "Sum": 12.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:39:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:43:00-08:00",
+            "Sum": 6.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:44:00-08:00",
+            "Sum": 12.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:48:00-08:00",
+            "Sum": 5.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:40:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:49:00-08:00",
+            "Sum": 2.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-15T12:45:00-08:00",
+            "Sum": 12.0,
+            "Unit": "Count"
+        }
+    ]
+}

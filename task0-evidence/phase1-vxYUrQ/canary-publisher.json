@@ -1,0 +1,22 @@
+Task 0 CloudWatch Logs publisher
+Region: af-south-1
+Source log group: OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
+Run ID / log stream: task0-baseline-canary-20261214T232209Z-28d66e
+Events: 1; batch size: 500; events per service: 40
+Published 1/1 events
+
+PUBLISH COMPLETE
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-baseline-canary-20261214T232209Z-28d66e",
+  "runId": "task0-baseline-canary-20261214T232209Z-28d66e",
+  "expectedEvents": 1,
+  "publishedEvents": 1,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797290529852,
+  "manifest": "/home/overdev/task0-baseline-canary-20261214T232209Z-28d66e-expected-events.csv",
+  "createdAtUtc": "2026-12-14T23:22:11.355082+00:00"
+}
+Run information saved to: /home/overdev/task0-baseline-canary-20261214T232209Z-28d66e-run-info.json

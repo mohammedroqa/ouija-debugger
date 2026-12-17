@@ -1,0 +1,1 @@
+{"message":"Task 0 identifiable test event task0-baseline-canary-20261214T231121Z-a45d09-00001","level":"ERROR","service":"task0-baseline-canary-20261214T231121Z-a45d09-svc-000","correlationId":"task0-baseline-canary-20261214T231121Z-a45d09-00001","timestamp":1797289881787,"stack":"Synthetic Task 0 test event - no real application failure"}

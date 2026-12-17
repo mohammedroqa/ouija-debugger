@@ -1,0 +1,41 @@
+{
+    "Label": "Duration",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-14T15:35:00-08:00",
+            "Average": 128.6211764705882,
+            "Maximum": 401.07,
+            "Unit": "Milliseconds"
+        },
+        {
+            "Timestamp": "2026-12-14T15:30:00-08:00",
+            "Average": 100.59,
+            "Maximum": 100.59,
+            "Unit": "Milliseconds"
+        },
+        {
+            "Timestamp": "2026-12-14T15:29:00-08:00",
+            "Average": 111.34,
+            "Maximum": 111.34,
+            "Unit": "Milliseconds"
+        },
+        {
+            "Timestamp": "2026-12-14T15:33:00-08:00",
+            "Average": 104.67750000000004,
+            "Maximum": 132.93,
+            "Unit": "Milliseconds"
+        },
+        {
+            "Timestamp": "2026-12-14T15:32:00-08:00",
+            "Average": 113.41904761904763,
+            "Maximum": 162.08,
+            "Unit": "Milliseconds"
+        },
+        {
+            "Timestamp": "2026-12-14T15:36:00-08:00",
+            "Average": 101.89999999999999,
+            "Maximum": 102.27,
+            "Unit": "Milliseconds"
+        }
+    ]
+}

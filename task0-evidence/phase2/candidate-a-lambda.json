@@ -1,0 +1,10 @@
+{
+    "State": "Active",
+    "LastUpdateStatus": "Successful",
+    "CodeSha256": "1QiwzP0RtdwiVXyYqQw0gbldhBD6K9FJQ/F9BfNfcoI=",
+    "LastModified": "2026-12-15T00:14:05.000+0000",
+    "DeadLetterConfig": {
+        "TargetArn": "arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq"
+    },
+    "Role": "arn:aws:iam::321604617694:role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU"
+}

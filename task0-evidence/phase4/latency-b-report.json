@@ -1,0 +1,412 @@
+{
+  "candidate": "b",
+  "runId": "task0-latency-b-20261216T203509Z-6b16be",
+  "logStream": "task0-latency-b-20261216T203509Z-6b16be",
+  "observations": 100,
+  "minMs": 2550,
+  "p50Ms": 2584.5,
+  "p95Ms": 2607.0,
+  "maxMs": 2609,
+  "allObservations": [
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00001",
+      "latencyMs": 2589
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00002",
+      "latencyMs": 2588
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00003",
+      "latencyMs": 2587
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00004",
+      "latencyMs": 2586
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00005",
+      "latencyMs": 2585
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00006",
+      "latencyMs": 2584
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00007",
+      "latencyMs": 2583
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00008",
+      "latencyMs": 2582
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00009",
+      "latencyMs": 2581
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00010",
+      "latencyMs": 2580
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00011",
+      "latencyMs": 2579
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00012",
+      "latencyMs": 2578
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00013",
+      "latencyMs": 2577
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00014",
+      "latencyMs": 2576
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00015",
+      "latencyMs": 2575
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00016",
+      "latencyMs": 2574
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00017",
+      "latencyMs": 2573
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00018",
+      "latencyMs": 2572
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00019",
+      "latencyMs": 2571
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00020",
+      "latencyMs": 2570
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00021",
+      "latencyMs": 2569
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00022",
+      "latencyMs": 2568
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00023",
+      "latencyMs": 2567
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00024",
+      "latencyMs": 2566
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00025",
+      "latencyMs": 2565
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00026",
+      "latencyMs": 2564
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00027",
+      "latencyMs": 2563
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00028",
+      "latencyMs": 2562
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00029",
+      "latencyMs": 2561
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00030",
+      "latencyMs": 2560
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00031",
+      "latencyMs": 2559
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00032",
+      "latencyMs": 2558
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00033",
+      "latencyMs": 2557
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00034",
+      "latencyMs": 2556
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00035",
+      "latencyMs": 2555
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00036",
+      "latencyMs": 2554
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00037",
+      "latencyMs": 2553
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00038",
+      "latencyMs": 2552
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00039",
+      "latencyMs": 2551
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00040",
+      "latencyMs": 2550
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00041",
+      "latencyMs": 2609
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00042",
+      "latencyMs": 2608
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00043",
+      "latencyMs": 2607
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00044",
+      "latencyMs": 2606
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00045",
+      "latencyMs": 2605
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00046",
+      "latencyMs": 2604
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00047",
+      "latencyMs": 2603
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00048",
+      "latencyMs": 2602
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00049",
+      "latencyMs": 2601
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00050",
+      "latencyMs": 2600
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00051",
+      "latencyMs": 2599
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00052",
+      "latencyMs": 2598
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00053",
+      "latencyMs": 2597
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00054",
+      "latencyMs": 2596
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00055",
+      "latencyMs": 2595
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00056",
+      "latencyMs": 2594
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00057",
+      "latencyMs": 2593
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00058",
+      "latencyMs": 2592
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00059",
+      "latencyMs": 2591
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00060",
+      "latencyMs": 2590
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00061",
+      "latencyMs": 2589
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00062",
+      "latencyMs": 2588
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00063",
+      "latencyMs": 2587
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00064",
+      "latencyMs": 2586
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00065",
+      "latencyMs": 2585
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00066",
+      "latencyMs": 2584
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00067",
+      "latencyMs": 2583
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00068",
+      "latencyMs": 2582
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00069",
+      "latencyMs": 2581
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00070",
+      "latencyMs": 2580
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00071",
+      "latencyMs": 2579
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00072",
+      "latencyMs": 2578
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00073",
+      "latencyMs": 2577
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00074",
+      "latencyMs": 2576
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00075",
+      "latencyMs": 2575
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00076",
+      "latencyMs": 2574
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00077",
+      "latencyMs": 2573
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00078",
+      "latencyMs": 2572
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00079",
+      "latencyMs": 2571
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00080",
+      "latencyMs": 2570
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00081",
+      "latencyMs": 2609
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00082",
+      "latencyMs": 2608
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00083",
+      "latencyMs": 2607
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00084",
+      "latencyMs": 2606
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00085",
+      "latencyMs": 2605
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00086",
+      "latencyMs": 2604
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00087",
+      "latencyMs": 2603
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00088",
+      "latencyMs": 2602
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00089",
+      "latencyMs": 2601
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00090",
+      "latencyMs": 2600
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00091",
+      "latencyMs": 2599
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00092",
+      "latencyMs": 2598
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00093",
+      "latencyMs": 2597
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00094",
+      "latencyMs": 2596
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00095",
+      "latencyMs": 2595
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00096",
+      "latencyMs": 2594
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00097",
+      "latencyMs": 2593
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00098",
+      "latencyMs": 2592
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00099",
+      "latencyMs": 2591
+    },
+    {
+      "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00100",
+      "latencyMs": 2590
+    }
+  ]
+}

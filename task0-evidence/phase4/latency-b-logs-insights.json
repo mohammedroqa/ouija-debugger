@@ -1,0 +1,47 @@
+{
+  "results": [
+    [
+      {
+        "field": "observations",
+        "value": "100"
+      },
+      {
+        "field": "minMs",
+        "value": "2550"
+      },
+      {
+        "field": "p50Ms",
+        "value": "2584"
+      },
+      {
+        "field": "p95Ms",
+        "value": "2607"
+      },
+      {
+        "field": "maxMs",
+        "value": "2609"
+      }
+    ]
+  ],
+  "statistics": {
+    "recordsMatched": 100.0,
+    "recordsScanned": 114.0,
+    "estimatedRecordsSkipped": 0.0,
+    "bytesScanned": 51331.0,
+    "estimatedBytesSkipped": 0.0,
+    "logGroupsScanned": 1.0,
+    "resultCount": 1.0
+  },
+  "status": "Complete",
+  "ResponseMetadata": {
+    "RequestId": "f1d45bd1-d511-4bd5-8a32-7939264d5df0",
+    "HTTPStatusCode": 200,
+    "HTTPHeaders": {
+      "x-amzn-requestid": "f1d45bd1-d511-4bd5-8a32-7939264d5df0",
+      "content-type": "application/x-amz-json-1.1",
+      "content-length": "389",
+      "date": "Wed, 16 Dec 2026 20:36:29 GMT"
+    },
+    "RetryAttempts": 0
+  }
+}

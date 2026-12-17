@@ -1,0 +1,13 @@
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-baseline-canary-20261214T232919Z-24c53c",
+  "runId": "task0-baseline-canary-20261214T232919Z-24c53c",
+  "expectedEvents": 1,
+  "publishedEvents": 1,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797290959428,
+  "manifest": "/home/overdev/task0-baseline-canary-20261214T232919Z-24c53c-expected-events.csv",
+  "createdAtUtc": "2026-12-14T23:29:20.768047+00:00"
+}

@@ -1,0 +1,208 @@
+{
+    "events": [
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558904,
+            "message": "START RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152 Version: $LATEST\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941102587996638406061108674844369547149964607553536"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558906,
+            "message": "2026-12-14T23:39:18.906Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tReceived CloudWatch log event\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941102632598128803122354957915806092446687619514369"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558906,
+            "message": "2026-12-14T23:39:18.906Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tParsed 1 log event(s)\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941102632598128803122354957915806092446687619514370"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558906,
+            "message": "2026-12-14T23:39:18.906Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tGrouped into 1 incident group(s)\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941102632598128803122354957915806092446687619514371"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558932,
+            "message": "2026-12-14T23:39:18.932Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tRetry 1 after 25ms\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941103212417503964918556637844481181304086775005188"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291558964,
+            "message": "2026-12-14T23:39:18.964Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tRetry 2 after 50ms\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941103926041350317898497166987465906051654966378501"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291559023,
+            "message": "2026-12-14T23:39:19.023Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tERROR\tFailed to commit after 3 attempts: AccessDeniedException: User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\n    at ProtocolLib.getErrorSchemaOrThrowBaseException (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:68:67)\n    at AwsJson1_0Protocol.handleError (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:1381:65)\n    at AwsJson1_0Protocol.deserializeResponse (/var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/protocols/index.js:588:24)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/schema/index.js:23:24\n    at async /var/runtime/node_modules/@aws-sdk/lib-dynamodb/dist-cjs/index.js:109:34\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/index.js:118:20\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/retry/index.js:179:50\n    at async /var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/client/index.js:125:26\n    at async putOrUpdateIncident (/var/task/index.js:184:9) {\n  '$fault': 'client',\n  '$retryable': undefined,\n  '$metadata': {\n    httpStatusCode: 400,\n    requestId: 'QEFFP4AT9372URK5S16R1FE263VV4KQNSO5AEMVJF66Q9ASUAAJG',\n    extendedRequestId: undefined,\n    cfId: undefined,\n    attempts: 1,\n    totalRetryDelay: 0\n  },\n  __type: 'com.amazon.coral.service#AccessDeniedException'\n}\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941105241785317031205262517594843992304983819223046"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291559023,
+            "message": "2026-12-14T23:39:19.023Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tERROR\tInvoke Error \t{\"errorType\":\"AccessDeniedException\",\"errorMessage\":\"User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"$fault\":\"client\",\"$metadata\":{\"httpStatusCode\":400,\"requestId\":\"QEFFP4AT9372URK5S16R1FE263VV4KQNSO5AEMVJF66Q9ASUAAJG\",\"attempts\":1,\"totalRetryDelay\":0},\"name\":\"AccessDeniedException\",\"__type\":\"com.amazon.coral.service#AccessDeniedException\",\"message\":\"User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"stack\":[\"AccessDeniedException: User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"    at ProtocolLib.getErrorSchemaOrThrowBaseException (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:68:67)\",\"    at AwsJson1_0Protocol.handleError (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:1381:65)\",\"    at AwsJson1_0Protocol.deserializeResponse (/var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/protocols/index.js:588:24)\",\"    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/schema/index.js:23:24\",\"    at async /var/runtime/node_modules/@aws-sdk/lib-dynamodb/dist-cjs/index.js:109:34\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/index.js:118:20\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/retry/index.js:179:50\",\"    at async /var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/client/index.js:125:26\",\"    at async putOrUpdateIncident (/var/task/index.js:184:9)\"]}\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941105241785317031205262517594843992304983819223047"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291559025,
+            "message": "END RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941105286386807428266508800666280537601706831183880"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291559025,
+            "message": "REPORT RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\tDuration: 120.30 ms\tBilled Duration: 121 ms\tMemory Size: 512 MB\tMax Memory Used: 125 MB\t\n",
+            "ingestionTime": 1797291567916,
+            "eventId": "40080941105286386807428266508800666280537601706831183881"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616174,
+            "message": "START RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152 Version: $LATEST\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942379751674158254848493658624201237756691525730304"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616176,
+            "message": "2026-12-14T23:40:16.176Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tReceived CloudWatch log event\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942379796275648651909739941695637783053414537691137"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616176,
+            "message": "2026-12-14T23:40:16.176Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tParsed 1 log event(s)\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942379796275648651909739941695637783053414537691138"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616176,
+            "message": "2026-12-14T23:40:16.176Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tGrouped into 1 incident group(s)\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942379796275648651909739941695637783053414537691139"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616187,
+            "message": "2026-12-14T23:40:16.187Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tRetry 1 after 25ms\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942380041583845835746594498588538782185391103475716"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616219,
+            "message": "2026-12-14T23:40:16.219Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tRetry 2 after 50ms\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942380755207692188726535027731523506932959294849029"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616276,
+            "message": "2026-12-14T23:40:16.276Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tERROR\tFailed to commit after 3 attempts: AccessDeniedException: User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\n    at ProtocolLib.getErrorSchemaOrThrowBaseException (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:68:67)\n    at AwsJson1_0Protocol.handleError (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:1381:65)\n    at AwsJson1_0Protocol.deserializeResponse (/var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/protocols/index.js:588:24)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/schema/index.js:23:24\n    at async /var/runtime/node_modules/@aws-sdk/lib-dynamodb/dist-cjs/index.js:109:34\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/index.js:118:20\n    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/retry/index.js:179:50\n    at async /var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/client/index.js:125:26\n    at async putOrUpdateIncident (/var/task/index.js:184:9) {\n  '$fault': 'client',\n  '$retryable': undefined,\n  '$metadata': {\n    httpStatusCode: 400,\n    requestId: 'C0UJHF1PCJFJ02FL9BLUD866S7VV4KQNSO5AEMVJF66Q9ASUAAJG',\n    extendedRequestId: undefined,\n    cfId: undefined,\n    attempts: 1,\n    totalRetryDelay: 0\n  },\n  __type: 'com.amazon.coral.service#AccessDeniedException'\n}\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942382026350168504972054095267465047889565135732742"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616277,
+            "message": "2026-12-14T23:40:16.277Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tERROR\tInvoke Error \t{\"errorType\":\"AccessDeniedException\",\"errorMessage\":\"User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"$fault\":\"client\",\"$metadata\":{\"httpStatusCode\":400,\"requestId\":\"C0UJHF1PCJFJ02FL9BLUD866S7VV4KQNSO5AEMVJF66Q9ASUAAJG\",\"attempts\":1,\"totalRetryDelay\":0},\"name\":\"AccessDeniedException\",\"__type\":\"com.amazon.coral.service#AccessDeniedException\",\"message\":\"User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"stack\":[\"AccessDeniedException: User: arn:aws:sts::321604617694:assumed-role/OuijaStack-IngestFnServiceRoleCDCC94EA-kUUOY8MNXDvU/ouija-ingest-fn is not authorized to perform: dynamodb:PutItem on resource: arn:aws:dynamodb:af-south-1:321604617694:table/ouija-incidents with an explicit deny in an identity-based policy\",\"    at ProtocolLib.getErrorSchemaOrThrowBaseException (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:68:67)\",\"    at AwsJson1_0Protocol.handleError (/var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/protocols/index.js:1381:65)\",\"    at AwsJson1_0Protocol.deserializeResponse (/var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/protocols/index.js:588:24)\",\"    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/schema/index.js:23:24\",\"    at async /var/runtime/node_modules/@aws-sdk/lib-dynamodb/dist-cjs/index.js:109:34\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/index.js:118:20\",\"    at async /var/runtime/node_modules/@aws-sdk/node_modules/@smithy/core/dist-cjs/submodules/retry/index.js:179:50\",\"    at async /var/runtime/node_modules/@aws-sdk/core/dist-cjs/submodules/client/index.js:125:26\",\"    at async putOrUpdateIncident (/var/task/index.js:184:9)\"]}\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942382048650913703502677236803183320537926641713159"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616278,
+            "message": "END RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942382070951658902033300378338901593186288147693576"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291616278,
+            "message": "REPORT RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\tDuration: 103.94 ms\tBilled Duration: 104 ms\tMemory Size: 512 MB\tMax Memory Used: 125 MB\t\n",
+            "ingestionTime": 1797291625184,
+            "eventId": "40080942382070951658902033300378338901593186288147693577"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751447,
+            "message": "START RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152 Version: $LATEST\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945396440379399087832882154492434625979863349657600"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751448,
+            "message": "2026-12-14T23:42:31.448Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tReceived CloudWatch log event\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945396462680144286363505296028152898628224855638017"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751449,
+            "message": "2026-12-14T23:42:31.449Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tParsed 1 log event(s)\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945396484980889484894128437563871171276586361618434"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751449,
+            "message": "2026-12-14T23:42:31.449Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tGrouped into 1 incident group(s)\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945396484980889484894128437563871171276586361618435"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751473,
+            "message": "2026-12-14T23:42:31.473Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tCreated incident: task0-baseline-healthy-canary-20261214T233917Z-ce4e64-svc-000#1797291540000#incident-1797291540000\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945397020198774249629083834421109714837262505148420"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751473,
+            "message": "2026-12-14T23:42:31.473Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tCommitted incident group after 1 attempt(s)\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945397020198774249629083834421109714837262505148421"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751473,
+            "message": "2026-12-14T23:42:31.473Z\td967d98d-d9a0-4467-8899-fd0ea10e3152\tINFO\tProcessed 1 error/warn event(s)\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945397020198774249629083834421109714837262505148422"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751475,
+            "message": "END RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945397064800264646690330117492546260133985517109255"
+        },
+        {
+            "logStreamName": "2026/12/14/ouija-ingest-fn[$LATEST]44f94c054be0479d855dc5dc70f3834f",
+            "timestamp": 1797291751475,
+            "message": "REPORT RequestId: d967d98d-d9a0-4467-8899-fd0ea10e3152\tDuration: 27.40 ms\tBilled Duration: 28 ms\tMemory Size: 512 MB\tMax Memory Used: 125 MB\t\n",
+            "ingestionTime": 1797291760457,
+            "eventId": "40080945397064800264646690330117492546260133985517109256"
+        }
+    ],
+    "searchedLogStreams": []
+}

@@ -1,0 +1,41 @@
+Task 0 CloudWatch Logs publisher
+Region: af-south-1
+Source log group: OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
+Run ID / log stream: task0-baseline-20261216T190935Z-156978
+Events: 10000; batch size: 500; events per service: 40
+Published 500/10000 events
+Published 1000/10000 events
+Published 1500/10000 events
+Published 2000/10000 events
+Published 2500/10000 events
+Published 3000/10000 events
+Published 3500/10000 events
+Published 4000/10000 events
+Published 4500/10000 events
+Published 5000/10000 events
+Published 5500/10000 events
+Published 6000/10000 events
+Published 6500/10000 events
+Published 7000/10000 events
+Published 7500/10000 events
+Published 8000/10000 events
+Published 8500/10000 events
+Published 9000/10000 events
+Published 9500/10000 events
+Published 10000/10000 events
+
+PUBLISH COMPLETE
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-baseline-20261216T190935Z-156978",
+  "runId": "task0-baseline-20261216T190935Z-156978",
+  "expectedEvents": 10000,
+  "publishedEvents": 10000,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797448175067,
+  "manifest": "/home/overdev/task0-baseline-20261216T190935Z-156978-expected-events.csv",
+  "createdAtUtc": "2026-12-16T19:09:43.742003+00:00"
+}
+Run information saved to: /home/overdev/task0-baseline-20261216T190935Z-156978-run-info.json

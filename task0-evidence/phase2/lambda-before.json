@@ -1,0 +1,7 @@
+{
+    "CodeSha256": "dIU8Yig2TV2kZO5FQWm2HNrGSJ4TIHQGsAim9zCrvPo=",
+    "LastModified": "2026-12-16T19:49:28.000+0000",
+    "DeadLetterConfig": {
+        "TargetArn": "arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq"
+    }
+}

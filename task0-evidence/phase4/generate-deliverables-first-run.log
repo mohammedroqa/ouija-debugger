@@ -1,0 +1,62 @@
+
+[Narration] I start the final Task 0 deliverables script. This script belongs at the end of the workflow, after the baseline and both recovery candidates have been tested and Phase 4 has produced the comparison decision. It collects live deployment metadata, prepares the input records, preserves the measured output report, validates the evidence, and creates Deliverables.zip. It does not run or invent experiment results.
+
+[Narration] I move into the local repository root and confirm that the expected project and deployment files are present. I create the deliverables folders if needed, but I do not delete existing evidence.
+
+[Narration] I check for AWS CLI, jq, zip, unzip, and Python 3 in this terminal. AWS CLI retrieves the deployed account and resource values, jq creates and updates structured JSON safely, Python validates JSON syntax, and ZIP tools build and inspect the final archive.
+
+[Narration] I ask AWS STS for the account authenticated in this terminal, then read the ApiUrl output from OuijaStack in the selected Region. This makes the final evidence refer to the actual deployment rather than a copied account ID or guessed API URL.
+
+[Narration] I retrieve the active ouija-ingest-fn configuration and the DynamoDB table details from AWS. I also read the function's actual reserved-concurrency value; if AWS reports None, I store JSON null rather than assuming a value.
+
+[Narration] I generate input 1.json inside deliverables/input. It records the verified project identity, AWS account and Region, primary ingestion path, and the acceptance limits that guide the four phases. These are requirements, not claims that the tests have passed.
+
+[Narration] I generate input 2.json from the live AWS values collected above. It records the stack, API URL, ingest Lambda configuration, source log group, subscription destination, and DynamoDB table details. The concurrency field reflects AWS and remains null when no reservation is configured.
+
+[Narration] I generate input 3.json with the common 10,000-event workload and the two recovery candidates tested in Phases 2 and 3. This captures the agreed test design: 250 service names, 40 events per group, a scoped DynamoDB write failure, SQS DLQ replay, and CloudWatch metric plus alarm and manual recovery.
+
+[Narration] I create final output 1.json as an evidence template because no report exists yet. All test outcomes, latency values, cost estimates, run references, and the final decision are left null. The template does not mark any phase complete or any acceptance limit as passed.
+
+[Narration] I validate input 1.json, input 2.json, input 3.json, and final output 1.json with Python's JSON parser. This catches malformed files before they can enter the final archive.
+JSON valid: deliverables/input/input 1.json
+JSON valid: deliverables/input/input 2.json
+JSON valid: deliverables/input/input 3.json
+JSON valid: deliverables/final output 1.json
+
+[Narration] I check that the output report contains the results required for the final comparison. A value of zero or false is valid measured evidence; a null or missing value means the report is not ready. I will not create a submission archive while required measurements, run references, or the decision are still blank.
+
+Deliverables are not ready for final packaging. Complete these fields in deliverables/final output 1.json:
+  - results.baseline.sourceEvents
+  - results.baseline.persistedBeforeRecovery
+  - results.baseline.missingBeforeRecovery
+  - results.baseline.alertRaised
+  - results.candidateA.sourceEvents
+  - results.candidateA.dlqMessagesReceived
+  - results.candidateA.persistedAfterReplay
+  - results.candidateA.missingAfterReplay
+  - results.candidateA.duplicates
+  - results.candidateA.wrongIncidentGroups
+  - results.candidateA.recoveryTimeMinutes
+  - results.candidateB.sourceEvents
+  - results.candidateB.alarmTriggered
+  - results.candidateB.snsNotificationReceived
+  - results.candidateB.manuallyRecoveredEvents
+  - results.candidateB.persistedAfterManualRecovery
+  - results.candidateB.missingAfterRecovery
+  - results.candidateB.duplicates
+  - results.candidateB.wrongIncidentGroups
+  - results.candidateB.recoveryTimeMinutes
+  - metrics.healthyPathLatencyMsCandidateA
+  - metrics.healthyPathLatencyMsCandidateB
+  - metrics.estimatedDailySpendUsdCandidateA
+  - metrics.estimatedDailySpendUsdCandidateB
+  - metrics.productionEventsPerDayAssumption
+  - evidence.baselineRunId
+  - evidence.candidateARunId
+  - evidence.candidateBRunId
+  - evidence.githubCommitSha
+  - evidence.githubActionsRunUrl
+  - decision.selectedCandidate
+  - decision.rationale
+
+The three input files and output template have been created or updated. Enter the measured evidence, save final output 1.json, and run this script again. No ZIP archive was created.

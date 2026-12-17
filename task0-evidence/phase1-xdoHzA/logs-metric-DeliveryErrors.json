@@ -1,0 +1,30 @@
+{
+    "Label": "DeliveryErrors",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-15T12:44:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-15T12:45:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-15T12:46:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-15T12:43:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        },
+        {
+            "Timestamp": "2026-12-15T12:39:00-08:00",
+            "Sum": 0.0,
+            "Unit": "None"
+        }
+    ]
+}

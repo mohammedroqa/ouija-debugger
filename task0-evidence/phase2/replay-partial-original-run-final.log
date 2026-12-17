@@ -1,0 +1,14 @@
+Task 0 Candidate A DLQ replay
+Region: af-south-1
+Queue ARN: arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq
+Lambda function: ouija-ingest-fn
+Target run ID: task0-a-20261215T210300Z-2a0bfb
+Queue visible messages at start: 23
+Queue in-flight messages at start: 2
+Messages are processed sequentially and deleted only after Lambda success.
+Processing SQS message e3cff2ce-f7e9-41c1-9ee8-5be269428015; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 1; matching events submitted: 500
+Processing SQS message 1c83a0ac-9235-42c7-9a0e-9a1fe6c7233c; matching events=500; receive count=2
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 2; matching events submitted: 1000

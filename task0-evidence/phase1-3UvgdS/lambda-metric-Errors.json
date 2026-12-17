@@ -1,0 +1,35 @@
+{
+    "Label": "Errors",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-14T15:29:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-14T15:33:00-08:00",
+            "Sum": 20.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-14T15:30:00-08:00",
+            "Sum": 1.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-14T15:35:00-08:00",
+            "Sum": 17.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-14T15:36:00-08:00",
+            "Sum": 3.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-14T15:32:00-08:00",
+            "Sum": 21.0,
+            "Unit": "Count"
+        }
+    ]
+}

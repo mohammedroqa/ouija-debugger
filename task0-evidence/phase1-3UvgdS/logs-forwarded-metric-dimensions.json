@@ -1,0 +1,40 @@
+{
+    "Metrics": [
+        {
+            "Namespace": "AWS/Logs",
+            "MetricName": "ForwardedLogEvents",
+            "Dimensions": [
+                {
+                    "Name": "LogGroupName",
+                    "Value": "OuijaStack-VictimLogs7DD71676-PYQifQ1sZRmn"
+                },
+                {
+                    "Name": "DestinationType",
+                    "Value": "Lambda"
+                },
+                {
+                    "Name": "FilterName",
+                    "Value": "OuijaStack-VictimLogsIngestSubscription53119186-RGk4QuyJk7o6"
+                }
+            ]
+        },
+        {
+            "Namespace": "AWS/Logs",
+            "MetricName": "ForwardedLogEvents",
+            "Dimensions": [
+                {
+                    "Name": "LogGroupName",
+                    "Value": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN"
+                },
+                {
+                    "Name": "DestinationType",
+                    "Value": "Lambda"
+                },
+                {
+                    "Name": "FilterName",
+                    "Value": "OuijaStack-VictimLogsIngestSubscription53119186-y3xR3aD3vH7e"
+                }
+            ]
+        }
+    ]
+}

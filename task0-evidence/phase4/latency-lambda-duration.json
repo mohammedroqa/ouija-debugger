@@ -1,0 +1,11 @@
+{
+    "Label": "Duration",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-16T12:35:00-08:00",
+            "Average": 350.14,
+            "Maximum": 350.14,
+            "Unit": "Milliseconds"
+        }
+    ]
+}

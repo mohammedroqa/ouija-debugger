@@ -1,0 +1,22 @@
+Task 0 CloudWatch Logs publisher
+Region: af-south-1
+Source log group: OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN
+Run ID / log stream: task0-phase4-healthy-20261217T004832Z-b27897
+Events: 1; batch size: 500; events per service: 40
+Published 1/1 events
+
+PUBLISH COMPLETE
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-phase4-healthy-20261217T004832Z-b27897",
+  "runId": "task0-phase4-healthy-20261217T004832Z-b27897",
+  "expectedEvents": 1,
+  "publishedEvents": 1,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797468512424,
+  "manifest": "/home/overdev/task0-phase4-healthy-20261217T004832Z-b27897-expected-events.csv",
+  "createdAtUtc": "2026-12-17T00:48:34.008306+00:00"
+}
+Run information saved to: /home/overdev/task0-phase4-healthy-20261217T004832Z-b27897-run-info.json

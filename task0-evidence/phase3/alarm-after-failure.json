@@ -1,0 +1,37 @@
+{
+    "MetricAlarms": [
+        {
+            "AlarmName": "Ouija-PersistenceRetryExhausted",
+            "AlarmArn": "arn:aws:cloudwatch:af-south-1:321604617694:alarm:Ouija-PersistenceRetryExhausted",
+            "AlarmConfigurationUpdatedTimestamp": "2026-12-15T13:54:01.144000-08:00",
+            "ActionsEnabled": true,
+            "OKActions": [],
+            "AlarmActions": [
+                "arn:aws:sns:af-south-1:321604617694:ouija-ingestion-alerts"
+            ],
+            "InsufficientDataActions": [],
+            "StateValue": "ALARM",
+            "StateReason": "Threshold Crossed: 1 out of the last 1 datapoints [20.0 (16/12/26 20:08:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).",
+            "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-16T20:09:12.213+0000\",\"startDate\":\"2026-12-16T20:08:00.000+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[20.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-16T20:08:00.000+0000\",\"sampleCount\":20.0,\"value\":20.0}]}",
+            "StateUpdatedTimestamp": "2026-12-16T12:09:12.215000-08:00",
+            "MetricName": "PersistenceRetryExhausted",
+            "Namespace": "Ouija/Ingestion",
+            "Statistic": "Sum",
+            "Dimensions": [
+                {
+                    "Name": "FunctionName",
+                    "Value": "ouija-ingest-fn"
+                }
+            ],
+            "Period": 60,
+            "EvaluationPeriods": 1,
+            "DatapointsToAlarm": 1,
+            "Threshold": 1.0,
+            "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+            "TreatMissingData": "notBreaching",
+            "StateTransitionedTimestamp": "2026-12-16T12:09:12.215000-08:00"
+        }
+    ],
+    "CompositeAlarms": [],
+    "LogAlarms": []
+}

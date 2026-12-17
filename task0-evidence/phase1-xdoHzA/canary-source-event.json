@@ -1,0 +1,12 @@
+{
+    "events": [
+        {
+            "logStreamName": "task0-baseline-canary-20261215T203938Z-2947a6",
+            "timestamp": 1797367178806,
+            "message": "{\"message\":\"Task 0 identifiable test event task0-baseline-canary-20261215T203938Z-2947a6-00001\",\"level\":\"ERROR\",\"service\":\"task0-baseline-canary-20261215T203938Z-2947a6-svc-000\",\"correlationId\":\"task0-baseline-canary-20261215T203938Z-2947a6-00001\",\"timestamp\":1797367178806,\"stack\":\"Synthetic Task 0 test event - no real application failure\"}",
+            "ingestionTime": 1797367181441,
+            "eventId": "40082627482754436494672114382962991028111015076550213632"
+        }
+    ],
+    "searchedLogStreams": []
+}

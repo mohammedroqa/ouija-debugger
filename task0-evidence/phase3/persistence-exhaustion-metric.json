@@ -1,0 +1,20 @@
+{
+    "Label": "PersistenceRetryExhausted",
+    "Datapoints": [
+        {
+            "Timestamp": "2026-12-16T12:08:00-08:00",
+            "Sum": 20.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T12:09:00-08:00",
+            "Sum": 20.0,
+            "Unit": "Count"
+        },
+        {
+            "Timestamp": "2026-12-16T12:11:00-08:00",
+            "Sum": 20.0,
+            "Unit": "Count"
+        }
+    ]
+}

@@ -1,0 +1,13 @@
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-b-20261216T200809Z-c6c060",
+  "runId": "task0-b-20261216T200809Z-c6c060",
+  "expectedEvents": 10000,
+  "publishedEvents": 10000,
+  "batchSize": 500,
+  "eventsPerService": 40,
+  "baseTimestampMs": 1797451689500,
+  "manifest": "/home/overdev/task0-b-20261216T200809Z-c6c060-expected-events.csv",
+  "createdAtUtc": "2026-12-16T20:08:18.715060+00:00"
+}

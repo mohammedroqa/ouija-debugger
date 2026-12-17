@@ -1,0 +1,71 @@
+{
+  "results": {
+    "baseline": {
+      "sourceEvents": 10000,
+      "persistedBeforeRecovery": 0,
+      "missingBeforeRecovery": 10000,
+      "alertRaised": false
+    },
+    "candidateA": {
+      "sourceEvents": 10000,
+      "dlqMessagesReceived": 20,
+      "persistedAfterReplay": 10000,
+      "missingAfterReplay": 0,
+      "duplicates": 0,
+      "wrongIncidentGroups": 0,
+      "recoveryTimeMinutes": 8.799783333333332
+    },
+    "candidateB": {
+      "sourceEvents": 10000,
+      "alarmTriggered": true,
+      "snsNotificationReceived": null,
+      "manuallyRecoveredEvents": 10000,
+      "persistedAfterManualRecovery": 10000,
+      "missingAfterRecovery": 0,
+      "duplicates": 0,
+      "wrongIncidentGroups": 0,
+      "recoveryTimeMinutes": null
+    }
+  },
+  "metrics": {
+    "healthyPathLatencyMsCandidateA": {
+      "observations": 100,
+      "minMs": 2329,
+      "p50Ms": 2353.5,
+      "p95Ms": 2383.05,
+      "maxMs": 2388,
+      "passes": false
+    },
+    "healthyPathLatencyMsCandidateB": {
+      "observations": 100,
+      "minMs": 2550,
+      "p50Ms": 2584.5,
+      "p95Ms": 2607.0,
+      "maxMs": 2609,
+      "passes": false
+    },
+    "estimatedDailySpendUsdCandidateA": 1.1758688873,
+    "estimatedDailySpendUsdCandidateB": 1.1891086469,
+    "productionEventsPerDayAssumption": 1000000
+  },
+  "evidence": {
+    "baselineRunId": "task0-baseline-20261216T190935Z-156978",
+    "candidateARunId": "task0-a-20261216T195117Z-c27c2d",
+    "candidateBRunId": "task0-b-20261216T200809Z-c6c060",
+    "latencyCandidateARunId": "task0-latency-a-20261216T203034Z-fac09e",
+    "latencyCandidateBRunId": "task0-latency-b-20261216T203509Z-6b16be",
+    "alarmTransitionTimestamp": "2026-12-16T12:09:12.215000-08:00",
+    "githubCommitSha": null,
+    "githubActionsRunUrl": null
+  },
+  "decision": {
+    "selectedCandidate": "neither",
+    "rationale": "Both candidates recovered all events without duplicates or wrong groups and modeled cost is below $5/day, but both exceed the strictly-below-2000-ms healthy-path latency limit. Candidate B SNS receipt is unverified."
+  },
+  "openItems": [
+    "SNS email confirmation and notification receipt were not measured; no operator email was supplied.",
+    "GitHub Actions deployment remains blocked by the missing AWS_OIDC_ROLE_ARN repository secret; local CDK deployment was used.",
+    "Candidate B recovery elapsed time is not reported because its runner stopped before recovery; manual recovery and final reconciliation were completed separately.",
+    "A production event volume of 1,000,000/day is a documented planning assumption, not measured production traffic."
+  ]
+}

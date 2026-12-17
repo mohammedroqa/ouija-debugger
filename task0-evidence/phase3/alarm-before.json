@@ -1,0 +1,34 @@
+{
+    "MetricAlarms": [
+        {
+            "AlarmName": "Ouija-PersistenceRetryExhausted",
+            "AlarmArn": "arn:aws:cloudwatch:af-south-1:321604617694:alarm:Ouija-PersistenceRetryExhausted",
+            "AlarmConfigurationUpdatedTimestamp": "2026-12-14T16:33:26.220000-08:00",
+            "ActionsEnabled": true,
+            "OKActions": [],
+            "AlarmActions": [],
+            "InsufficientDataActions": [],
+            "StateValue": "INSUFFICIENT_DATA",
+            "StateReason": "Unchecked: Initial alarm creation",
+            "StateUpdatedTimestamp": "2026-12-14T16:33:26.220000-08:00",
+            "MetricName": "PersistenceRetryExhausted",
+            "Namespace": "Ouija/Ingestion",
+            "Statistic": "Sum",
+            "Dimensions": [
+                {
+                    "Name": "FunctionName",
+                    "Value": "ouija-ingest-fn"
+                }
+            ],
+            "Period": 60,
+            "EvaluationPeriods": 1,
+            "DatapointsToAlarm": 1,
+            "Threshold": 1.0,
+            "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+            "TreatMissingData": "notBreaching",
+            "StateTransitionedTimestamp": "2026-12-14T16:33:26.220000-08:00"
+        }
+    ],
+    "CompositeAlarms": [],
+    "LogAlarms": []
+}

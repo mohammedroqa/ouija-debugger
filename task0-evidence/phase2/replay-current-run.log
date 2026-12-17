@@ -1,0 +1,75 @@
+Task 0 Candidate A DLQ replay
+Region: af-south-1
+Queue ARN: arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq
+Lambda function: ouija-ingest-fn
+Target run ID: task0-a-20261215T211558Z-e0edd8
+Queue visible messages at start: 19
+Queue in-flight messages at start: 1
+Messages are processed sequentially and deleted only after Lambda success.
+Processing SQS message b02bbf3d-902a-451e-8850-9726a30f7735; matching events=500; receive count=1
+  Lambda replay response: null
+  Lambda duplicate-idempotency challenge response: null
+  Duplicate challenge submitted; verify reconciliation shows no duplicate event IDs.
+Deleted message after successful replay. Messages processed: 1; matching events submitted: 500
+Processing SQS message e9174f22-1e0a-46b8-86a8-8af3d4504d52; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 2; matching events submitted: 1000
+Processing SQS message 55bc6f78-5eb6-4144-a6e7-e91bb51551be; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 3; matching events submitted: 1500
+Processing SQS message 6d76ff10-b636-42b0-aacc-50344e13ce5f; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 4; matching events submitted: 2000
+Processing SQS message bb8b5840-99ce-4415-8d46-adbd97eab144; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 5; matching events submitted: 2500
+Processing SQS message 1234891b-7f3a-47fd-83bd-cf680c26bbc1; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 6; matching events submitted: 3000
+Processing SQS message 726d41d0-ec39-4aa2-b563-9ac87feb068a; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 7; matching events submitted: 3500
+Processing SQS message c8e8bb39-b216-4a20-b16c-2618b28d3b44; matching events=500; receive count=2
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 8; matching events submitted: 4000
+Processing SQS message 09a1606e-fb5f-47b2-8755-b1bb3aeaac7f; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 9; matching events submitted: 4500
+Processing SQS message 5b55c493-573f-4643-867d-3f47f774db3c; matching events=500; receive count=2
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 10; matching events submitted: 5000
+Processing SQS message c28224c3-706c-46bb-8c89-7524df62f529; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 11; matching events submitted: 5500
+Processing SQS message 4d309858-7973-4ad4-9f54-dda354bd1aba; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 12; matching events submitted: 6000
+Processing SQS message b64f8b3d-21b6-4ac3-8588-cb96e359f6f3; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 13; matching events submitted: 6500
+Processing SQS message 276da152-485d-4198-b93b-283f60fd41bc; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 14; matching events submitted: 7000
+Processing SQS message 97417a23-0556-42ad-a040-ea3b790ed80e; matching events=500; receive count=2
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 15; matching events submitted: 7500
+Processing SQS message 07e88479-7b9d-440b-aa08-0b5e1149e148; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 16; matching events submitted: 8000
+Processing SQS message 8e5af37c-65c6-4a66-81c3-60eb8ae5537c; matching events=500; receive count=2
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 17; matching events submitted: 8500
+Processing SQS message f6e45926-d8a7-4680-bea0-e138719f276e; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 18; matching events submitted: 9000
+Processing SQS message c7031d9b-69f8-4963-827e-990973691225; matching events=500; receive count=1
+  Lambda replay response: null
+Deleted message after successful replay. Messages processed: 19; matching events submitted: 9500
+
+DLQ REPLAY PASS COMPLETE
+Messages successfully processed: 19
+Matching source events submitted (not a persisted-event count): 9500
+Visible messages remaining: 0
+In-flight messages remaining: 1
+WARNING: Some queue messages are still in flight. Check for another consumer or wait for visibility timeout.
+Run reconcile_task0_run.py now. DynamoDB event-level reconciliation, not SQS deletion, proves recovery.

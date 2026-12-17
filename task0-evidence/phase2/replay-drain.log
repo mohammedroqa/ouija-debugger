@@ -1,0 +1,15 @@
+Task 0 Candidate A DLQ replay
+Region: af-south-1
+Queue ARN: arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq
+Lambda function: ouija-ingest-fn
+Target run ID: task0-a-20261216T195117Z-c27c2d
+Queue visible messages at start: 1
+Queue in-flight messages at start: 0
+Messages are processed sequentially and deleted only after Lambda success.
+
+DLQ REPLAY PASS COMPLETE
+Messages successfully processed: 0
+Matching source events submitted (not a persisted-event count): 0
+Visible messages remaining: 0
+In-flight messages remaining: 0
+Run reconcile_task0_run.py now. DynamoDB event-level reconciliation, not SQS deletion, proves recovery.

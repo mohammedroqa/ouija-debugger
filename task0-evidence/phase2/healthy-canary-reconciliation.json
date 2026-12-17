@@ -1,0 +1,21 @@
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-a-healthy-canary-20261216T195550Z-6006f3",
+  "table": "ouija-incidents",
+  "runId": "task0-a-healthy-canary-20261216T195550Z-6006f3",
+  "sourceEvents": 1,
+  "sourceDuplicateIdCount": 0,
+  "persistedUniqueEvents": 1,
+  "persistedEventOccurrences": 1,
+  "missingCount": 0,
+  "duplicateIdCount": 0,
+  "wrongGroupCount": 0,
+  "firstMissingIds": [],
+  "firstDuplicates": [],
+  "firstWrongGroups": [],
+  "missingIds": [],
+  "duplicates": {},
+  "wrongGroups": [],
+  "sourceDuplicateIds": {}
+}

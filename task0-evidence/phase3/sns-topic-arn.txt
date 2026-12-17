@@ -1,0 +1,1 @@
+arn:aws:sns:af-south-1:321604617694:ouija-ingestion-alerts

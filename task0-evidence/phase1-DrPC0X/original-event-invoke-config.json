@@ -1,0 +1,10 @@
+{
+    "LastModified": "2026-12-16T11:02:16.281000-08:00",
+    "FunctionArn": "arn:aws:lambda:af-south-1:321604617694:function:ouija-ingest-fn:$LATEST",
+    "MaximumRetryAttempts": 2,
+    "MaximumEventAgeInSeconds": 14400,
+    "DestinationConfig": {
+        "OnSuccess": {},
+        "OnFailure": {}
+    }
+}

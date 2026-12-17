@@ -1,0 +1,21 @@
+{
+  "region": "af-south-1",
+  "logGroup": "OuijaStack-VictimLogs7DD71676-xfj3iQkBrnkN",
+  "logStream": "task0-a-20261215T210300Z-2a0bfb",
+  "table": "ouija-incidents",
+  "runId": "task0-a-20261215T210300Z-2a0bfb",
+  "sourceEvents": 9500,
+  "sourceDuplicateIdCount": 0,
+  "persistedUniqueEvents": 9500,
+  "persistedEventOccurrences": 9500,
+  "missingCount": 0,
+  "duplicateIdCount": 0,
+  "wrongGroupCount": 0,
+  "firstMissingIds": [],
+  "firstDuplicates": [],
+  "firstWrongGroups": [],
+  "missingIds": [],
+  "duplicates": {},
+  "wrongGroups": [],
+  "sourceDuplicateIds": {}
+}

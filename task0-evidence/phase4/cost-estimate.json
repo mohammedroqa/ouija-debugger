@@ -1,0 +1,69 @@
+{
+  "estimateType": "Forecast, not historical account spend",
+  "assumptions": {
+    "region": "af-south-1",
+    "productionEventsPerDay": 1000000,
+    "eventSizeBytes": 512,
+    "eventsPerSubscriptionBatch": 500,
+    "eventsPerIncidentGroup": 40,
+    "lambdaMemoryGB": "0.5000000000",
+    "consistentReadRRUPerIncident": 1,
+    "writeWRUPerIncident": 40,
+    "sqsRequestsPerRetainedPayload": 3,
+    "estimatedFailureDaysPerMonth": 1,
+    "snsNotificationsPerFailureDay": 2,
+    "exclusions": [
+      "Failure retry and replay traffic except modeled SQS retained-payload operations",
+      "Unmeasured incident row size; one consistent-read RRU per incident is assumed",
+      "DynamoDB storage, log archival, log queries, and data transfer",
+      "API Gateway, victim Lambda, diagnosis, UI hosting, and other shared application costs",
+      "Costs already consumed by the account; historical spend is only a cross-check"
+    ],
+    "measuredLambdaDurationMs": "350.1400000000",
+    "measuredLambdaDurationSource": "latency-lambda-duration.json: 2026-12-16T12:35:00-08:00 Average, 100-event healthy Candidate B sample"
+  },
+  "priceListSources": [
+    "pricing-lambda-serverless.json",
+    "pricing-lambda-duration.json",
+    "pricing-dynamodb-units.json",
+    "pricing-sqs-products.json",
+    "pricing-cloudwatch-af-south-1-page1.json",
+    "pricing-sns-af-south-1.json"
+  ],
+  "rates": {
+    "lambdaRequestUsd": "0.0000002700",
+    "lambdaGBSecondUsd": "0.0000221000",
+    "ddbReadRRUUsd": "0.0000001680",
+    "ddbWriteWRUUsd": "0.0000008400",
+    "sqsRequestUsd": "0.0000004760",
+    "cloudwatchLogGBUsd": "0.6780000000",
+    "cloudwatchMetricMonthUsd": "0.3000000000",
+    "cloudwatchAlarmMonthUsd": "0.1000000000",
+    "snsRequestUsd": "0.0000005950",
+    "snsEmailUsd": "0.0000238000"
+  },
+  "derivedUsage": {
+    "lambdaInvocationsPerDay": "2000.0000000000",
+    "incidentGroupsPerDay": "25000.0000000000",
+    "cloudwatchLogGBPerDay": "0.4768371582",
+    "sqsRequestsPerFailureDay": "6000.0000000000"
+  },
+  "sharedDailyCosts": {
+    "lambdaRequestsUsd": "0.0005400000",
+    "lambdaDurationUsd": "0.0077380940",
+    "dynamodbConsistentReadsUsd": "0.0042000000",
+    "dynamodbWritesUsd": "0.8400000000",
+    "cloudwatchLogIngestionUsd": "0.3232955933"
+  },
+  "candidateASpecificDailyCosts": {
+    "sqsRetainedPayloadOperationsUsd": "0.0000952000"
+  },
+  "candidateBSpecificDailyCosts": {
+    "customMetricUsd": "0.0100000000",
+    "standardAlarmUsd": "0.0033333333",
+    "snsEmailAndPublishUsd": "0.0000016263"
+  },
+  "estimatedDailySpendUsdCandidateA": "1.1758688873",
+  "estimatedDailySpendUsdCandidateB": "1.1891086469",
+  "bothWithinFiveUsdPerDay": true
+}
