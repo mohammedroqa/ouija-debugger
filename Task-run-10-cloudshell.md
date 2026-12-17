@@ -265,38 +265,71 @@ for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json'
     print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
 PY
 
-# Refresh duration and cost inputs only when a new healthy sample justifies it.
-# An empty Datapoints list is not a valid cost input.
-aws cloudwatch get-metric-statistics \
-  --namespace AWS/Lambda --metric-name Duration \
-  --dimensions Name=FunctionName,Value="$INGEST_FN" \
-  --start-time "$(date -u -d '15 minutes ago' +%Y-%m-%dT%H:%M:%SZ)" \
-  --end-time "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  --period 60 --statistics Average Maximum --region "$AWS_REGION" \
-  > task0-evidence/phase4/latency-lambda-duration.json
+# Reuse the saved duration and cost evidence. Do not replace it with an empty
+# 15-minute CloudWatch window when no new healthy sample was collected.
+"$PYTHON" - task0-evidence/phase4/latency-lambda-duration.json <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+points = report.get('Datapoints', [])
+assert len(points) == 1 and 0 < points[0].get('Average', 0) < 2000, report
+print('Reusing measured Lambda duration:', points[0])
+PY
 "$PYTHON" task0-evidence/calculate-phase4-cost.py
 ```
 
-If the duration query returns no datapoints, query the actual healthy sample's time window. Do not replace missing measurements with guessed values. Pricing inputs may be reused when still valid; the calculator documents its assumptions and exclusions.
+If no new healthy sample justifies a cost refresh, reuse the existing cost estimate and its documented duration. If a refresh is required, query the actual sample's time window; an empty `Datapoints` list is not a valid substitute. Pricing inputs may be reused when still valid; the calculator documents its assumptions and exclusions.
 
 ## 8. Safe state and final decision
 
-Write `task0-evidence/phase4/measured-results.json` only from the selected evidence set. Preserve the actual decision (`candidateA`, `candidateB`, or `neither`) and open items. Do not replace final run IDs with smoke-test IDs or claim the 100-event baseline proves the official workload.
+A fresh clone does not contain ignored `task0-evidence/phase*/` or `deliverables/` files. Before packaging, upload and extract your validated evidence archive into `$PROJECT_DIR`, or complete the measurement steps in `Task-run-final-cloudshell.md`. A 100-event smoke run must not replace final 10,000-event evidence.
 
-A fresh clone does not contain ignored `task0-evidence/phase*/` or `deliverables/` files. Before continuing, either upload and extract your previously validated evidence archive into `$PROJECT_DIR`, or complete the measurement steps in `Task-run-final-cloudshell.md`. The following checks make that prerequisite explicit.
+### 8.1 Check cleanup before creating more events
+
+Run these from the repository root. Do not continue with failure injection or replay if the temporary deny is still attached.
 
 ```bash
 cd "$PROJECT_DIR"
-mkdir -p task0-evidence/phase4
+export AWS_REGION AWS_DEFAULT_REGION AWS_PAGER AWS_CLI_AUTO_PROMPT
+export PYTHON LOG_GROUP INGEST_LOG_GROUP ROLE_NAME TABLE_NAME QUEUE_URL INGEST_FN
 
-# Publish one healthy event before final evidence validation.
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
+if aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text | grep -Fxq True; then
+  aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
+fi
+
+aws lambda get-function-configuration --function-name "$INGEST_FN" \
+  --region "$AWS_REGION" \
+  --query '{State:State,LastUpdateStatus:LastUpdateStatus,DeadLetterConfig:DeadLetterConfig}'
+aws dynamodb describe-table --table-name "$TABLE_NAME" \
+  --region "$AWS_REGION" --query Table.TableStatus --output text
+aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
+  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+```
+
+The function should be active, the table `ACTIVE`, and the queue empty. Do not purge messages to make the queue appear empty.
+
+### 8.2 Publish and validate one healthy event
+
+Wait briefly for IAM propagation, then capture the exact publisher record. The bounded retry loop tolerates normal CloudWatch and IAM propagation without hiding a final failure.
+
+```bash
+cd "$PROJECT_DIR"
+sleep 15
 TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy "$PYTHON" publish_task0_events.py \
   > task0-evidence/phase4/healthy-publisher.json
 export RUN_INFO="$(find "$HOME" -maxdepth 1 -name 'task0-phase4-healthy-*-run-info.json' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+[[ -n "$RUN_INFO" && -f "$RUN_INFO" ]] || {
+  printf 'No healthy publisher record found. Inspect task0-evidence/phase4/healthy-publisher.json\n' >&2
+  exit 1
+}
 export RUN_ID="$("$PYTHON" -c 'import json,sys; print(json.load(open(sys.argv[1]))["runId"])' "$RUN_INFO")"
 export LOG_STREAM="$RUN_ID"
-"$PYTHON" reconcile_task0_run.py --details > task0-evidence/phase4/healthy-reconciliation.json
-"$PYTHON" - task0-evidence/phase4/healthy-reconciliation.json <<'PY'
+printf 'Healthy run: %s\n' "$RUN_ID"
+
+for attempt in {1..24}; do
+  "$PYTHON" reconcile_task0_run.py --details \
+    > task0-evidence/phase4/healthy-reconciliation.json
+  if "$PYTHON" - task0-evidence/phase4/healthy-reconciliation.json <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
 assert report['sourceEvents'] == 1, report
@@ -306,7 +339,29 @@ assert report['duplicateIdCount'] == 0, report
 assert report['wrongGroupCount'] == 0, report
 print('Healthy source path verified:', report['runId'])
 PY
+  then
+    break
+  fi
+  printf 'Healthy event pending: attempt %s/24\n' "$attempt"
+  sleep 5
+done
 
+# Fail clearly if the bounded healthy check did not complete.
+"$PYTHON" - task0-evidence/phase4/healthy-reconciliation.json <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+assert report['sourceEvents'] == 1, report
+assert report['persistedUniqueEvents'] == 1, report
+assert report['missingCount'] == 0, report
+assert report['duplicateIdCount'] == 0, report
+assert report['wrongGroupCount'] == 0, report
+PY
+```
+
+### 8.3 Verify final evidence before packaging
+
+```bash
+cd "$PROJECT_DIR"
 for required in \
   task0-evidence/phase4/measured-results.json \
   task0-evidence/phase4/baseline-final-reconciliation.json \
@@ -320,7 +375,7 @@ for required in \
   task0-evidence/phase3/alarm-history.json; do
   [[ -f "$required" ]] || {
     printf 'Missing required final evidence: %s\n' "$required" >&2
-    printf 'Supply the validated evidence archive or complete the original measurement steps.\n' >&2
+    printf 'Upload the validated evidence archive or complete the original measurements.\n' >&2
     exit 1
   }
 done
@@ -331,32 +386,26 @@ for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
   printf '\n--- %s ---\n' "$file"
   "$PYTHON" -m json.tool "$file" | head -n 20
 done
+
+# Only after reviewing the selected evidence, preserve the actual decision.
 nano task0-evidence/phase4/measured-results.json
 nano task0-evidence/phase4/phase4-recommendation.md
-
-# Confirm cleanup and safe deployment before packaging.
-aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
-aws lambda get-function-configuration --function-name "$INGEST_FN" \
-  --region "$AWS_REGION" --query '{State:State,DeadLetterConfig:DeadLetterConfig}'
-aws dynamodb describe-table --table-name "$TABLE_NAME" --region "$AWS_REGION" --query Table.TableStatus --output text
-aws sqs get-queue-attributes --queue-url "$QUEUE_URL" \
-  --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
 ```
 
 ## 9. Generate and verify Deliverables.zip
 
-The packager uses `task0-evidence/phase4/measured-results.json` and its complete final evidence. Live AWS metadata is the default. Use offline mode only to preserve previously validated metadata when AWS metadata cannot be refreshed.
+Run this once after the evidence is complete. Live AWS metadata is the default. Use offline mode only when intentionally preserving previously validated metadata.
 
 ```bash
 cd "$PROJECT_DIR"
 export REGION="$AWS_REGION"
 export STACK_NAME=OuijaStack
 export OFFLINE_PACKAGING=false
-export ALLOW_INCOMPLETE_EVIDENCE=true  # Only for explicitly acknowledged open items
+export ALLOW_INCOMPLETE_EVIDENCE=true  # Only for acknowledged open items
 chmod +x generate-deliverables.sh
 ./generate-deliverables.sh
 
-# Validate integrity and root-only entries, with no source manifest.
+# Validate ZIP integrity and the exact root-only layout.
 unzip -t Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
   -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
@@ -365,11 +414,11 @@ if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
   exit 1
 fi
 
-# Print archive validation, comparison, narration, and open evidence items.
+# Reprint archive validation, comparison, narration, and open evidence items.
 "$PYTHON" show_deliverables_summary.py
 ```
 
-The archive contains `input 1.json` through the current last numbered input plus `final output 1.json`, all at the archive root. Source count is computed by the packager rather than hardcoded. The ZIP is intentionally excluded from Git.
+The archive contains numbered inputs and `final output 1.json` directly at its root, with no manifest. Source count is computed by the packager. The ZIP remains excluded from Git.
 
 ## 10. Preserve evidence and handle interruptions
 
