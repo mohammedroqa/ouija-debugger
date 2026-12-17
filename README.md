@@ -128,10 +128,11 @@ Task 0 deliverables (GitHub Actions, AWS CLI & CDK, Baseline Repo) are packaged 
 
 ```
 deliverables/
-├── input 1.json       # Guardrails configuration
-├── input 2.json       # CDK cdk.json
-├── input 3.json       # GitHub Actions workflow
-└── final output 1.json # Task 0 verification evidence
+└── input 1/
+    ├── input 1.json       # Guardrails configuration
+    ├── input 2.json       # Live deployment configuration
+    ├── input 3.json       # Workload and recovery test design
+    └── final output 1.json # Task 0 verification evidence
 ```
 
 **Generate the complete Task 0 archive with the maintained packager:**
@@ -140,7 +141,7 @@ export ALLOW_INCOMPLETE_EVIDENCE=true  # Only when open evidence items are inten
 ./generate-deliverables.sh
 python3 show_deliverables_summary.py
 ```
-The ZIP contains all inputs and `final output 1.json` directly at its root, with no manifest file.
+The ZIP contains all inputs and `final output 1.json` directly inside `input 1/`, with no other directories or manifest file.
 
 **Task 0 Reflection: Setup and Automated Delivery**
 

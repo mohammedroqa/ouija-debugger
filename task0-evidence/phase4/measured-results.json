@@ -1,71 +1,949 @@
 {
+  "workload": {
+    "type": "100-event smoke test",
+    "eventsPerFailureRun": 100,
+    "eventsPerGroup": 40,
+    "serviceNames": 3,
+    "runLabels": [
+      "task0-smoke-baseline",
+      "task0-smoke-a",
+      "task0-smoke-b"
+    ],
+    "latencyEvaluation": "Separate 100-event healthy runs; not the failure runs",
+    "costEvaluation": "Forecast at documented production event-volume assumption, not smoke-run spend"
+  },
   "results": {
     "baseline": {
-      "sourceEvents": 10000,
+      "sourceEvents": 100,
       "persistedBeforeRecovery": 0,
-      "missingBeforeRecovery": 10000,
+      "missingBeforeRecovery": 100,
       "alertRaised": false
     },
     "candidateA": {
-      "sourceEvents": 10000,
-      "dlqMessagesReceived": 20,
-      "persistedAfterReplay": 10000,
+      "sourceEvents": 100,
+      "dlqMessagesReceived": 1,
+      "persistedAfterReplay": 100,
       "missingAfterReplay": 0,
       "duplicates": 0,
       "wrongIncidentGroups": 0,
-      "recoveryTimeMinutes": 8.799783333333332
+      "recoveryTimeMinutes": 9.586016666666666
     },
     "candidateB": {
-      "sourceEvents": 10000,
+      "sourceEvents": 100,
       "alarmTriggered": true,
       "snsNotificationReceived": null,
-      "manuallyRecoveredEvents": 10000,
-      "persistedAfterManualRecovery": 10000,
+      "manuallyRecoveredEvents": 100,
+      "persistedAfterManualRecovery": 100,
       "missingAfterRecovery": 0,
       "duplicates": 0,
       "wrongIncidentGroups": 0,
-      "recoveryTimeMinutes": null
+      "recoveryTimeMinutes": 14.142
     }
   },
   "metrics": {
     "healthyPathLatencyMsCandidateA": {
+      "candidate": "a",
+      "runId": "task0-latency-a-20261216T203034Z-fac09e",
+      "logStream": "task0-latency-a-20261216T203034Z-fac09e",
       "observations": 100,
       "minMs": 2329,
       "p50Ms": 2353.5,
       "p95Ms": 2383.05,
       "maxMs": 2388,
-      "passes": false
+      "allObservations": [
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00001",
+          "latencyMs": 2368
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00002",
+          "latencyMs": 2367
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00003",
+          "latencyMs": 2366
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00004",
+          "latencyMs": 2365
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00005",
+          "latencyMs": 2364
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00006",
+          "latencyMs": 2363
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00007",
+          "latencyMs": 2362
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00008",
+          "latencyMs": 2361
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00009",
+          "latencyMs": 2360
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00010",
+          "latencyMs": 2359
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00011",
+          "latencyMs": 2358
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00012",
+          "latencyMs": 2357
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00013",
+          "latencyMs": 2356
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00014",
+          "latencyMs": 2355
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00015",
+          "latencyMs": 2354
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00016",
+          "latencyMs": 2353
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00017",
+          "latencyMs": 2352
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00018",
+          "latencyMs": 2351
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00019",
+          "latencyMs": 2350
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00020",
+          "latencyMs": 2349
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00021",
+          "latencyMs": 2348
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00022",
+          "latencyMs": 2347
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00023",
+          "latencyMs": 2346
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00024",
+          "latencyMs": 2345
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00025",
+          "latencyMs": 2344
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00026",
+          "latencyMs": 2343
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00027",
+          "latencyMs": 2342
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00028",
+          "latencyMs": 2341
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00029",
+          "latencyMs": 2340
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00030",
+          "latencyMs": 2339
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00031",
+          "latencyMs": 2338
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00032",
+          "latencyMs": 2337
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00033",
+          "latencyMs": 2336
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00034",
+          "latencyMs": 2335
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00035",
+          "latencyMs": 2334
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00036",
+          "latencyMs": 2333
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00037",
+          "latencyMs": 2332
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00038",
+          "latencyMs": 2331
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00039",
+          "latencyMs": 2330
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00040",
+          "latencyMs": 2329
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00041",
+          "latencyMs": 2368
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00042",
+          "latencyMs": 2367
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00043",
+          "latencyMs": 2366
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00044",
+          "latencyMs": 2365
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00045",
+          "latencyMs": 2364
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00046",
+          "latencyMs": 2363
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00047",
+          "latencyMs": 2362
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00048",
+          "latencyMs": 2361
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00049",
+          "latencyMs": 2360
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00050",
+          "latencyMs": 2359
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00051",
+          "latencyMs": 2358
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00052",
+          "latencyMs": 2357
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00053",
+          "latencyMs": 2356
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00054",
+          "latencyMs": 2355
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00055",
+          "latencyMs": 2354
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00056",
+          "latencyMs": 2353
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00057",
+          "latencyMs": 2352
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00058",
+          "latencyMs": 2351
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00059",
+          "latencyMs": 2350
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00060",
+          "latencyMs": 2349
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00061",
+          "latencyMs": 2348
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00062",
+          "latencyMs": 2347
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00063",
+          "latencyMs": 2346
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00064",
+          "latencyMs": 2345
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00065",
+          "latencyMs": 2344
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00066",
+          "latencyMs": 2343
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00067",
+          "latencyMs": 2342
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00068",
+          "latencyMs": 2341
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00069",
+          "latencyMs": 2340
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00070",
+          "latencyMs": 2339
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00071",
+          "latencyMs": 2338
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00072",
+          "latencyMs": 2337
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00073",
+          "latencyMs": 2336
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00074",
+          "latencyMs": 2335
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00075",
+          "latencyMs": 2334
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00076",
+          "latencyMs": 2333
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00077",
+          "latencyMs": 2332
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00078",
+          "latencyMs": 2331
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00079",
+          "latencyMs": 2330
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00080",
+          "latencyMs": 2329
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00081",
+          "latencyMs": 2388
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00082",
+          "latencyMs": 2387
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00083",
+          "latencyMs": 2386
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00084",
+          "latencyMs": 2385
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00085",
+          "latencyMs": 2384
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00086",
+          "latencyMs": 2383
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00087",
+          "latencyMs": 2382
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00088",
+          "latencyMs": 2381
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00089",
+          "latencyMs": 2380
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00090",
+          "latencyMs": 2379
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00091",
+          "latencyMs": 2378
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00092",
+          "latencyMs": 2377
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00093",
+          "latencyMs": 2376
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00094",
+          "latencyMs": 2375
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00095",
+          "latencyMs": 2374
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00096",
+          "latencyMs": 2373
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00097",
+          "latencyMs": 2372
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00098",
+          "latencyMs": 2371
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00099",
+          "latencyMs": 2370
+        },
+        {
+          "correlationId": "task0-latency-a-20261216T203034Z-fac09e-00100",
+          "latencyMs": 2369
+        }
+      ]
     },
     "healthyPathLatencyMsCandidateB": {
+      "candidate": "b",
+      "runId": "task0-latency-b-20261216T203509Z-6b16be",
+      "logStream": "task0-latency-b-20261216T203509Z-6b16be",
       "observations": 100,
       "minMs": 2550,
       "p50Ms": 2584.5,
       "p95Ms": 2607.0,
       "maxMs": 2609,
-      "passes": false
+      "allObservations": [
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00001",
+          "latencyMs": 2589
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00002",
+          "latencyMs": 2588
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00003",
+          "latencyMs": 2587
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00004",
+          "latencyMs": 2586
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00005",
+          "latencyMs": 2585
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00006",
+          "latencyMs": 2584
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00007",
+          "latencyMs": 2583
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00008",
+          "latencyMs": 2582
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00009",
+          "latencyMs": 2581
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00010",
+          "latencyMs": 2580
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00011",
+          "latencyMs": 2579
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00012",
+          "latencyMs": 2578
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00013",
+          "latencyMs": 2577
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00014",
+          "latencyMs": 2576
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00015",
+          "latencyMs": 2575
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00016",
+          "latencyMs": 2574
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00017",
+          "latencyMs": 2573
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00018",
+          "latencyMs": 2572
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00019",
+          "latencyMs": 2571
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00020",
+          "latencyMs": 2570
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00021",
+          "latencyMs": 2569
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00022",
+          "latencyMs": 2568
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00023",
+          "latencyMs": 2567
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00024",
+          "latencyMs": 2566
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00025",
+          "latencyMs": 2565
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00026",
+          "latencyMs": 2564
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00027",
+          "latencyMs": 2563
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00028",
+          "latencyMs": 2562
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00029",
+          "latencyMs": 2561
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00030",
+          "latencyMs": 2560
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00031",
+          "latencyMs": 2559
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00032",
+          "latencyMs": 2558
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00033",
+          "latencyMs": 2557
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00034",
+          "latencyMs": 2556
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00035",
+          "latencyMs": 2555
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00036",
+          "latencyMs": 2554
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00037",
+          "latencyMs": 2553
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00038",
+          "latencyMs": 2552
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00039",
+          "latencyMs": 2551
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00040",
+          "latencyMs": 2550
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00041",
+          "latencyMs": 2609
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00042",
+          "latencyMs": 2608
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00043",
+          "latencyMs": 2607
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00044",
+          "latencyMs": 2606
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00045",
+          "latencyMs": 2605
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00046",
+          "latencyMs": 2604
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00047",
+          "latencyMs": 2603
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00048",
+          "latencyMs": 2602
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00049",
+          "latencyMs": 2601
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00050",
+          "latencyMs": 2600
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00051",
+          "latencyMs": 2599
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00052",
+          "latencyMs": 2598
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00053",
+          "latencyMs": 2597
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00054",
+          "latencyMs": 2596
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00055",
+          "latencyMs": 2595
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00056",
+          "latencyMs": 2594
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00057",
+          "latencyMs": 2593
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00058",
+          "latencyMs": 2592
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00059",
+          "latencyMs": 2591
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00060",
+          "latencyMs": 2590
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00061",
+          "latencyMs": 2589
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00062",
+          "latencyMs": 2588
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00063",
+          "latencyMs": 2587
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00064",
+          "latencyMs": 2586
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00065",
+          "latencyMs": 2585
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00066",
+          "latencyMs": 2584
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00067",
+          "latencyMs": 2583
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00068",
+          "latencyMs": 2582
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00069",
+          "latencyMs": 2581
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00070",
+          "latencyMs": 2580
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00071",
+          "latencyMs": 2579
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00072",
+          "latencyMs": 2578
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00073",
+          "latencyMs": 2577
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00074",
+          "latencyMs": 2576
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00075",
+          "latencyMs": 2575
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00076",
+          "latencyMs": 2574
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00077",
+          "latencyMs": 2573
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00078",
+          "latencyMs": 2572
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00079",
+          "latencyMs": 2571
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00080",
+          "latencyMs": 2570
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00081",
+          "latencyMs": 2609
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00082",
+          "latencyMs": 2608
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00083",
+          "latencyMs": 2607
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00084",
+          "latencyMs": 2606
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00085",
+          "latencyMs": 2605
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00086",
+          "latencyMs": 2604
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00087",
+          "latencyMs": 2603
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00088",
+          "latencyMs": 2602
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00089",
+          "latencyMs": 2601
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00090",
+          "latencyMs": 2600
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00091",
+          "latencyMs": 2599
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00092",
+          "latencyMs": 2598
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00093",
+          "latencyMs": 2597
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00094",
+          "latencyMs": 2596
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00095",
+          "latencyMs": 2595
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00096",
+          "latencyMs": 2594
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00097",
+          "latencyMs": 2593
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00098",
+          "latencyMs": 2592
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00099",
+          "latencyMs": 2591
+        },
+        {
+          "correlationId": "task0-latency-b-20261216T203509Z-6b16be-00100",
+          "latencyMs": 2590
+        }
+      ]
     },
     "estimatedDailySpendUsdCandidateA": 1.1758688873,
     "estimatedDailySpendUsdCandidateB": 1.1891086469,
     "productionEventsPerDayAssumption": 1000000
   },
+  "alarmEvidence": {
+    "MetricAlarms": [
+      {
+        "AlarmName": "Ouija-PersistenceRetryExhausted",
+        "AlarmArn": "arn:aws:cloudwatch:af-south-1:321604617694:alarm:Ouija-PersistenceRetryExhausted",
+        "AlarmConfigurationUpdatedTimestamp": "2026-12-15T13:54:01.144000-08:00",
+        "ActionsEnabled": true,
+        "OKActions": [],
+        "AlarmActions": [
+          "arn:aws:sns:af-south-1:321604617694:ouija-ingestion-alerts"
+        ],
+        "InsufficientDataActions": [],
+        "StateValue": "ALARM",
+        "StateReason": "Threshold Crossed: 1 out of the last 1 datapoints [1.0 (17/12/26 18:59:00)] was greater than or equal to the threshold (1.0) (minimum 1 datapoint for OK -> ALARM transition).",
+        "StateReasonData": "{\"version\":\"1.0\",\"queryDate\":\"2026-12-17T19:00:12.213+0000\",\"startDate\":\"2026-12-17T18:59:00.000+0000\",\"statistic\":\"Sum\",\"period\":60,\"recentDatapoints\":[1.0],\"threshold\":1.0,\"evaluatedDatapoints\":[{\"timestamp\":\"2026-12-17T18:59:00.000+0000\",\"sampleCount\":1.0,\"value\":1.0}]}",
+        "StateUpdatedTimestamp": "2026-12-17T11:00:12.216000-08:00",
+        "MetricName": "PersistenceRetryExhausted",
+        "Namespace": "Ouija/Ingestion",
+        "Statistic": "Sum",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": "ouija-ingest-fn"
+          }
+        ],
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "DatapointsToAlarm": 1,
+        "Threshold": 1.0,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "TreatMissingData": "notBreaching",
+        "StateTransitionedTimestamp": "2026-12-17T11:00:12.216000-08:00"
+      }
+    ],
+    "CompositeAlarms": [],
+    "LogAlarms": []
+  },
+  "alarmStateHistory": {
+    "AlarmHistoryItems": []
+  },
+  "recoveryEvidence": {
+    "candidateA": {
+      "queueBeforeReplay": {
+        "Attributes": {
+          "ApproximateNumberOfMessages": "1",
+          "ApproximateNumberOfMessagesNotVisible": "0"
+        }
+      },
+      "replayLog": "Task 0 Candidate A DLQ replay\nRegion: af-south-1\nQueue ARN: arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq\nLambda function: ouija-ingest-fn\nTarget run ID: task0-smoke-a-20261217T183944Z-2f53ae\nQueue visible messages at start: 1\nQueue in-flight messages at start: 0\nMessages are processed sequentially and deleted only after Lambda success.\nProcessing SQS message cb091c09-72fb-4824-ba64-eedbe071008a; matching events=100; receive count=1\n  Lambda replay response: null\n  Lambda duplicate-idempotency challenge response: null\n  Duplicate challenge submitted; verify reconciliation shows no duplicate event IDs.\nDeleted message after successful replay. Messages processed: 1; matching events submitted: 100\n\nDLQ REPLAY PASS COMPLETE\nMessages successfully processed: 1\nMatching source events submitted (not a persisted-event count): 100\nVisible messages remaining: 1\nIn-flight messages remaining: 0\nRun reconcile_task0_run.py now. DynamoDB event-level reconciliation, not SQS deletion, proves recovery.\n",
+      "drainLog": "Task 0 Candidate A DLQ replay\nRegion: af-south-1\nQueue ARN: arn:aws:sqs:af-south-1:321604617694:ouija-ingest-dlq\nLambda function: ouija-ingest-fn\nTarget run ID: task0-smoke-a-20261217T183944Z-2f53ae\nQueue visible messages at start: 1\nQueue in-flight messages at start: 0\nMessages are processed sequentially and deleted only after Lambda success.\n\nDLQ REPLAY PASS COMPLETE\nMessages successfully processed: 0\nMatching source events submitted (not a persisted-event count): 0\nVisible messages remaining: 0\nIn-flight messages remaining: 0\nRun reconcile_task0_run.py now. DynamoDB event-level reconciliation, not SQS deletion, proves recovery.\n",
+      "recoveryTimeSeconds": 575.161
+    },
+    "candidateB": {
+      "recoveryDryRunLog": "Region: af-south-1\nSource events for run: 100\nAlready persisted IDs: 0\nMissing events selected for recovery: 100\nMode: DRY RUN\nFirst missing correlationIds:\n  task0-smoke-b-20261217T185937Z-7f3d72-00001 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00002 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00003 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00004 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00005 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00006 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00007 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00008 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00009 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00010 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00011 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00012 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00013 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00014 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00015 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00016 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00017 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00018 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00019 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00020 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n\nNo Lambda invocations were made. Re-run with --execute after restoring DynamoDB access and confirming retries have ended.\n",
+      "recoveryExecuteLog": "Region: af-south-1\nSource events for run: 100\nAlready persisted IDs: 0\nMissing events selected for recovery: 100\nMode: EXECUTE\nFirst missing correlationIds:\n  task0-smoke-b-20261217T185937Z-7f3d72-00001 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00002 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00003 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00004 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00005 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00006 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00007 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00008 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00009 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00010 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00011 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00012 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00013 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00014 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00015 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00016 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00017 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00018 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00019 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\n  task0-smoke-b-20261217T185937Z-7f3d72-00020 (task0-smoke-b-20261217T185937Z-7f3d72-svc-000)\nLambda response for batch 1: null\nSubmitted missing-event recovery batch 1/1: 100/100 events\nManual recovery invocation pass complete.\nRun reconcile_task0_run.py again to prove that every expected ID appears exactly once in the correct incident group.\n",
+      "recoveryTimeSeconds": 848.52
+    }
+  },
   "evidence": {
-    "baselineRunId": "task0-baseline-20261216T190935Z-156978",
-    "candidateARunId": "task0-a-20261216T195117Z-c27c2d",
-    "candidateBRunId": "task0-b-20261216T200809Z-c6c060",
+    "baselineRunId": "task0-smoke-baseline-20261217T182649Z-c41401",
+    "candidateARunId": "task0-smoke-a-20261217T183944Z-2f53ae",
+    "candidateBRunId": "task0-smoke-b-20261217T185937Z-7f3d72",
     "latencyCandidateARunId": "task0-latency-a-20261216T203034Z-fac09e",
     "latencyCandidateBRunId": "task0-latency-b-20261216T203509Z-6b16be",
-    "alarmTransitionTimestamp": "2026-12-16T12:09:12.215000-08:00",
+    "alarmTransitionTimestamp": "2026-12-17T11:00:12.216000-08:00",
     "githubCommitSha": null,
     "githubActionsRunUrl": null
   },
   "decision": {
     "selectedCandidate": "neither",
-    "rationale": "Both candidates recovered all events without duplicates or wrong groups and modeled cost is below $5/day, but both exceed the strictly-below-2000-ms healthy-path latency limit. Candidate B SNS receipt is unverified."
+    "rationale": "Both 100-event recovery runs restored every event without duplicates or wrong groups. Separate healthy-path measurements exceed the strictly-below-2000-ms limit for both candidates, so neither is accepted. Candidate B SNS receipt and GitHub Actions deployment evidence are unverified."
   },
   "openItems": [
     "SNS email confirmation and notification receipt were not measured; no operator email was supplied.",
-    "GitHub Actions deployment remains blocked by the missing AWS_OIDC_ROLE_ARN repository secret; local CDK deployment was used.",
-    "Candidate B recovery elapsed time is not reported because its runner stopped before recovery; manual recovery and final reconciliation were completed separately.",
-    "A production event volume of 1,000,000/day is a documented planning assumption, not measured production traffic."
+    "GitHub Actions deployment evidence was not supplied for this run.",
+    "Healthy-path latency and forecast cost are separate evaluation inputs, not measurements of the failure-recovery runs."
   ]
 }

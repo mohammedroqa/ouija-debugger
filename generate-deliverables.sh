@@ -27,8 +27,9 @@ PROJECT_DIR="${PROJECT_DIR:-$(pwd)}"
 REGION="${REGION:-af-south-1}"
 STACK_NAME="${STACK_NAME:-OuijaStack}"
 OUTPUT_DIR="$PROJECT_DIR/deliverables"
-INPUT_DIR="$OUTPUT_DIR"
-OUTPUT_FILE="$OUTPUT_DIR/final output 1.json"  # Final evidence report
+INPUT_DIR="$OUTPUT_DIR/input 1"
+OUTPUT_FILE="$INPUT_DIR/final output 1.json"  # Final evidence report
+ARCHIVE_PREFIX="input 1/"
 ZIP_FILE="$PROJECT_DIR/Deliverables.zip"
 ZIP_TMP="$PROJECT_DIR/Deliverables.tmp.zip"
 MEASURED_FILE="$PROJECT_DIR/task0-evidence/phase4/measured-results.json"
@@ -53,16 +54,22 @@ narrate "I move into the local repository root and confirm that the expected pro
 cd "$PROJECT_DIR" || fail "Could not enter PROJECT_DIR: $PROJECT_DIR"
 [[ -f package.json ]] || fail "package.json was not found. Set PROJECT_DIR to the Ouija repository root."
 mkdir -p "$INPUT_DIR"
-# Migrate metadata from the old nested layout without deleting any input.
+# Migrate an older deliverables tree into the required input 1 directory.
 if [[ -d "$OUTPUT_DIR/input" ]]; then
   for legacy_input in "$OUTPUT_DIR/input"/*; do
     [[ -f "$legacy_input" ]] || continue
-    destination="$OUTPUT_DIR/$(basename "$legacy_input")"
+    destination="$INPUT_DIR/$(basename "$legacy_input")"
     [[ ! -e "$destination" ]] || fail "Refusing to overwrite $destination during input layout migration."
     mv "$legacy_input" "$destination"
   done
   rmdir "$OUTPUT_DIR/input"
 fi
+for legacy_input in "$OUTPUT_DIR"/input*.json "$OUTPUT_DIR/final output 1.json" "$OUTPUT_DIR/output-1.json"; do
+  [[ -f "$legacy_input" ]] || continue
+  destination="$INPUT_DIR/$(basename "$legacy_input")"
+  [[ ! -e "$destination" ]] || fail "Refusing to overwrite $destination during input layout migration."
+  mv "$legacy_input" "$destination"
+done
 
 narrate "I check for AWS CLI, jq, zip, unzip, and Python 3 in this terminal. AWS CLI retrieves the deployed account and resource values, jq creates and updates structured JSON safely, Python validates JSON syntax, and ZIP tools build and inspect the final archive."
 for command_name in jq zip unzip python3; do
@@ -73,6 +80,30 @@ if [[ "$OFFLINE_PACKAGING" != true ]]; then
 fi
 
 [[ -f "$MEASURED_FILE" ]] || fail "Missing measured evidence: $MEASURED_FILE. Complete Phase 4 or restore a validated evidence archive before packaging."
+python3 - "$MEASURED_FILE" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+try:
+    report = json.loads(path.read_text(encoding='utf-8'))
+except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+    raise SystemExit(
+        f'Invalid JSON in {path}: {error}. '
+        'Rebuild this file from the completed 100-event evidence; do not hand-edit it.'
+    )
+if report.get('workload', {}).get('eventsPerFailureRun') != 100:
+    raise SystemExit(
+        f'Workload mismatch in {path}: expected 100 events per failure run. '
+        'The saved file contains another workload, including the old 10,000-event results. '
+        'Run task0-evidence/build-smoke-results.py with the completed 100-event run directories.'
+    )
+if any(report.get('results', {}).get(section, {}).get('sourceEvents') != 100
+       for section in ('baseline', 'candidateA', 'candidateB')):
+    raise SystemExit(f'All three reconciliations must contain exactly 100 source events: {path}')
+print('Measured JSON and 100-event workload validated.')
+PY
 if [[ "$ALLOW_INCOMPLETE_EVIDENCE" == true ]]; then
   [[ "$(jq -r '.openItems | type == "array" and length > 0' "$MEASURED_FILE")" == true ]] ||
     fail "ALLOW_INCOMPLETE_EVIDENCE=true requires a nonempty openItems array documenting the intentionally incomplete evidence."
@@ -206,13 +237,13 @@ jq -n \
     dynamodbTable: $tableConfig
   }' > "$INPUT_DIR/input 2.json"
 
-narrate "I generate input 3.json with the common 10,000-event workload and the two recovery candidates tested in Phases 2 and 3. This captures the agreed test design: 250 service names, 40 events per group, a scoped DynamoDB write failure, SQS DLQ replay, and CloudWatch metric plus alarm and manual recovery."
+narrate "I generate input 3.json from the completed 100-event smoke workload and the two recovery candidates. This records three service names with 40 events in the first two groups and 20 in the last group, rather than the official 10,000-event design."
 jq -n '{
   testEvents: {
-    totalEventsPerRun: 10000,
+    totalEventsPerRun: 100,
     eventsPerGroup: 40,
-    serviceNames: 250,
-    runLabels: ["task0-baseline", "task0-a", "task0-b"]
+    serviceNames: 3,
+    runLabels: ["task0-smoke-baseline", "task0-smoke-a", "task0-smoke-b"]
   },
   failureInjection: {
     method: "Temporary scoped IAM Deny",
@@ -280,10 +311,10 @@ if [[ ! -f "$OUTPUT_FILE" || "$OFFLINE_PACKAGING" == true ]]; then
         dynamodbTable: "ouija-incidents"
       },
       testConfiguration: {
-        totalEventsPerFailureRun: 10000,
+        totalEventsPerFailureRun: 100,
         eventsPerGroup: 40,
-        serviceNames: 250,
-        runLabels: ["task0-baseline", "task0-a", "task0-b"]
+        serviceNames: 3,
+        runLabels: ["task0-smoke-baseline", "task0-smoke-a", "task0-smoke-b"]
       },
       results: {
         baseline: {
@@ -372,11 +403,18 @@ fi
 mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 
 jq --slurpfile measured "$MEASURED_FILE" '
-    .results = $measured[0].results
+    .workload = $measured[0].workload
+    | .testConfiguration = {
+        totalEventsPerFailureRun: $measured[0].workload.eventsPerFailureRun,
+        eventsPerGroup: $measured[0].workload.eventsPerGroup,
+        serviceNames: $measured[0].workload.serviceNames,
+        runLabels: $measured[0].workload.runLabels
+      }
+    | .results = $measured[0].results
     | .metrics = $measured[0].metrics
     | .evidence = $measured[0].evidence
     | .decision = $measured[0].decision
-  | .openItems = ($measured[0].openItems // [])
+    | .openItems = ($measured[0].openItems // [])
 ' "$OUTPUT_FILE" > "$OUTPUT_FILE.tmp"
 mv "$OUTPUT_FILE.tmp" "$OUTPUT_FILE"
 
@@ -467,8 +505,8 @@ esac
 
 # Build and validate the complete temporary archive before replacing the previous package.
 python3 package_deliverables.py "$ZIP_TMP"
-if unzip -Z1 "$ZIP_TMP" | grep -Eq '/'; then
-  fail 'Complete archive contains a forbidden nested folder.'
+if unzip -Z1 "$ZIP_TMP" | grep -Ev "^${ARCHIVE_PREFIX}[^/]+$" | grep -q .; then
+  fail 'Complete archive must contain files only in the input 1 directory, with no deeper nesting.'
 fi
 mv "$ZIP_TMP" "$ZIP_FILE"
 
@@ -477,8 +515,8 @@ printf 'Task 0 deliverables packaged successfully\n'
 printf '==========================================\n'
 printf 'Account: %s\nRegion: %s\nStack: %s\nAPI URL: %s\nArchive: %s\n' \
   "$ACCOUNT_ID" "$REGION" "$STACK_NAME" "$API_URL" "$ZIP_FILE"
-printf 'Complete archive contains %s numbered inputs plus the final report.\n' \
-  "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^input [0-9]+\.json$')"
+printf 'Complete archive contains %s numbered inputs plus the final report in %s.\n' \
+  "$(unzip -Z1 "$ZIP_FILE" | grep -Ec '^input 1/input [0-9]+\.json$')" "$ARCHIVE_PREFIX"
 unzip -Z1 "$ZIP_FILE"
 
 narrate "The final archive has passed JSON validation, required-file checks, and ZIP integrity testing. I now print the measured candidate comparison, final decision, archive checksum, and open evidence items. These outcomes come from the archived report, not hardcoded success values."

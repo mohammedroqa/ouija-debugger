@@ -118,8 +118,13 @@ import json,sys,pathlib
 p=pathlib.Path(sys.argv[1])
 r=json.load(open(p/'after-replay.json'))
 assert r['persistedUniqueEvents']==int(sys.argv[4]),r
+elapsed=(int(sys.argv[3])-int(sys.argv[2]))/1000
+(p/'recovery-timing.json').write_text(json.dumps({
+    'recoveryStartMs': int(sys.argv[2]), 'recoveryEndMs': int(sys.argv[3]),
+    'elapsedSeconds': elapsed,
+}, indent=2)+'\n')
 print(json.dumps({k:r[k] for k in ('runId','sourceEvents','persistedUniqueEvents','persistedEventOccurrences','missingCount','duplicateIdCount','wrongGroupCount')},indent=2))
-print('Recovery elapsed seconds:',(int(sys.argv[3])-int(sys.argv[2]))/1000)
+print('Recovery elapsed seconds:',elapsed)
 PY
 aws dynamodb describe-table --table-name "$TABLE_NAME" --query Table.TableStatus --output text
 printf 'Phase 2 completed. Evidence: %s\n' "$EVIDENCE_DIR"

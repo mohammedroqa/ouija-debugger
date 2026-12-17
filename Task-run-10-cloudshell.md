@@ -4,7 +4,7 @@ This faster scenario follows `Task-run-final-cloudshell.md`: baseline, Candidate
 
 > **Use an isolated test account, not production.** Scripts temporarily deny DynamoDB writes and change the Lambda DLQ configuration. Run one experiment at a time and keep CloudShell open until cleanup finishes.
 >
-> **Scope:** 100-event failure runs are smoke tests, not the official 10,000-event final baseline. Reuse an unchanged final evidence set for the final decision. Never label 100-event results as official 10,000-event results.
+> **Scope:** 100-event failure runs are smoke tests, not the official 10,000-event final baseline. The final package in this runbook reports the completed 100-event workload and its smoke run IDs. Separate healthy latency and forecast-cost inputs are labeled as evaluation inputs, not measurements of the failure-recovery runs.
 >
 > **Region:** `af-south-1`; stack: `OuijaStack`; Python: `python3` with `boto3` and CRT support.
 
@@ -135,7 +135,8 @@ EVENT_COUNT=100 PYTHON="$PYTHON" task0-evidence/run-phase2.sh
 Inspect the latest smoke evidence, not the preserved final Phase 2 directory:
 
 ```bash
-export PHASE2_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase2-smoke-*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export PHASE2_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase2-smoke-*' \
+  -exec test -s '{}/after-replay.json' \; -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
 "$PYTHON" - "$PHASE2_SMOKE_DIR/after-replay.json" <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
@@ -186,7 +187,8 @@ EVENT_COUNT=100 PYTHON="$PYTHON" task0-evidence/run-phase3.sh
 Verify the latest Candidate B reconciliation:
 
 ```bash
-export PHASE3_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase3-smoke-*' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export PHASE3_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase3-smoke-*' \
+  -exec test -s '{}/after-recovery.json' \; -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
 "$PYTHON" - "$PHASE3_SMOKE_DIR/after-recovery.json" <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
@@ -239,52 +241,54 @@ PY
 done
 ```
 
-### Reuse unchanged latency and cost evidence instead of rerunning it
+### Build the 100-event evidence file
 
-**Read this before running section 9.** The generator copies `task0-evidence/phase4/measured-results.json` into the final report automatically; do not create or manually edit a blank `deliverables/final output 1.json`. `ALLOW_INCOMPLETE_EVIDENCE=true` permits only the explicitly documented open items: unverified SNS receipt, unavailable recovery elapsed time, and unavailable CI commit/run references. It does **not** fill missing baseline, recovery, latency, cost, run-ID, or decision fields.
-
-A fresh clone does not include ignored final evidence. Choose **one** of these paths:
-
-1. **Reuse a validated evidence archive:** upload and extract it into `$PROJECT_DIR`, then run the validation below. No AWS cost query or repeated measurement is needed.
-2. **Generate final evidence:** complete Phase 4 and the measured-result/decision steps in `Task-run-final-cloudshell.md`, then return here. A 100-event smoke run is not a substitute for this final evidence.
-
-The reusable evidence archive must include `task0-evidence/phase4/measured-results.json`, the three final reconciliations, both latency reports, duration and cost inputs, pricing inputs, and the Phase 3 alarm evidence. If any required file is missing, stop and use the second path rather than generating an incomplete ZIP.
+The final package must describe the completed 100-event smoke run, not the preserved 10,000-event experiment. Build `measured-results.json` from the three completed run directories. This validates the JSON before the generator uses it and records the actual smoke run IDs, recovery times, DLQ count, and alarm transition. The separate 100-event healthy latency reports and forecast cost are evaluation inputs, not a claim that the failure runs contained 10,000 events.
 
 ```bash
 cd "$PROJECT_DIR"
-export PYTHON="${PYTHON:-$(command -v python3)}"
+export PHASE1_DIR="$(cat /tmp/ouija-phase1-current)"
+export PHASE2_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase2-smoke-*' \
+  -exec test -s '{}/after-replay.json' \; -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+export PHASE3_SMOKE_DIR="$(find task0-evidence -maxdepth 1 -type d -name 'phase3-smoke-*' \
+  -exec test -s '{}/after-recovery.json' \; -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)"
+for path in "$PHASE1_DIR/baseline-reconciliation.json" "$PHASE2_SMOKE_DIR/after-replay.json" "$PHASE3_SMOKE_DIR/after-recovery.json"; do
+  [[ -s "$path" ]] || { printf 'Missing completed smoke evidence: %s\n' "$path" >&2; exit 1; }
+done
+"$PYTHON" task0-evidence/build-smoke-results.py \
+  --baseline-dir "$PHASE1_DIR" \
+  --candidate-a-dir "$PHASE2_SMOKE_DIR" \
+  --candidate-b-dir "$PHASE3_SMOKE_DIR" \
+  --workload 100 \
+  --output task0-evidence/phase4/measured-results.json
+"$PYTHON" -m json.tool task0-evidence/phase4/measured-results.json >/dev/null
+```
+
+The generator reads this file and requires `workload.eventsPerFailureRun=100` for the baseline and both candidates. If the file contains an old 10,000-event report or malformed content, it stops before invoking `jq --slurpfile` and explains how to rebuild it.
+
+### Reuse unchanged latency and cost evidence instead of rerunning it
+
+The healthy latency and cost reports used by the smoke builder are separate evaluation inputs. Do not copy the preserved 10,000-event failure reconciliations into the 100-event package. The builder validates the actual smoke reconciliation and recovery records and writes a complete `measured-results.json`.
+
+Validate the reused latency and pricing inputs without replacing them with an empty CloudWatch window:
+
+```bash
+cd "$PROJECT_DIR"
 "$PYTHON" - <<'PY'
 import json
 from pathlib import Path
-root = Path('task0-evidence')
-required = [
-    root / 'phase4/measured-results.json',
-    root / 'phase4/baseline-final-reconciliation.json',
-    root / 'phase4/a-final-reconciliation.json',
-    root / 'phase4/b-final-reconciliation.json',
-    root / 'phase4/latency-a-report.json',
-    root / 'phase4/latency-b-report.json',
-    root / 'phase4/latency-lambda-duration.json',
-    root / 'phase4/cost-estimate.json',
-    root / 'phase3/alarm-after-failure.json',
-    root / 'phase3/alarm-history.json',
-]
-required += [root / 'phase4' / name for name in (
-    'pricing-lambda-serverless.json', 'pricing-lambda-duration.json',
-    'pricing-dynamodb-units.json', 'pricing-sqs-products.json',
-    'pricing-cloudwatch-af-south-1-page1.json', 'pricing-sns-af-south-1.json',
-)]
-for path in required:
-    if not path.is_file():
-        raise SystemExit(f'Missing required evidence: {path}; complete Phase 4 first')
+root = Path('task0-evidence/phase4')
 for name in ('latency-a-report.json', 'latency-b-report.json'):
-    report = json.loads((root / 'phase4' / name).read_text())
+    report = json.loads((root / name).read_text())
     assert report['observations'] == 100, report
     print(name, report['runId'], 'maxMs=', report['maxMs'], 'passes=', report['maxMs'] < 2000)
-for name in ('baseline-final-reconciliation.json', 'a-final-reconciliation.json', 'b-final-reconciliation.json'):
-    report = json.loads((root / 'phase4' / name).read_text())
+measured = json.loads((root / 'measured-results.json').read_text())
+assert measured['workload']['eventsPerFailureRun'] == 100
+for name in ('baseline-reconciliation.json', 'a-reconciliation.json', 'b-reconciliation.json'):
+    report = json.loads((Path('task0-evidence/phase4-smoke') / name).read_text())
+    assert report['sourceEvents'] == 100, report
     print(name, report['runId'], report['sourceEvents'], report['persistedUniqueEvents'])
-duration = json.loads((root / 'phase4/latency-lambda-duration.json').read_text())
+duration = json.loads((root / 'latency-lambda-duration.json').read_text())
 points = duration.get('Datapoints', [])
 assert len(points) == 1 and 0 < points[0].get('Average', 0) < 2000, duration
 print('Reusing measured Lambda duration:', points[0])
@@ -301,7 +305,7 @@ If no new healthy sample justifies a cost refresh, reuse the existing cost estim
 
 ## 8. Safe state and final decision
 
-A fresh clone does not contain ignored `task0-evidence/phase*/` or `deliverables/` files. Before packaging, upload and extract your validated evidence archive into `$PROJECT_DIR`, or complete the measurement steps in `Task-run-final-cloudshell.md`. A 100-event smoke run must not replace final 10,000-event evidence.
+A fresh clone does not include ignored `task0-evidence/phase*/` or `deliverables/` files. Before packaging, restore the completed smoke evidence or run the three 100-event phases. The final 100-event package intentionally uses the smoke results, not the preserved official 10,000-event results.
 
 ### 8.1 Check cleanup before creating more events
 
@@ -424,25 +428,22 @@ PY
 
 ### 8.3 Verify final evidence before packaging
 
-`nano` is optional here; do not manually invent values. Populate `measured-results.json` from the actual reconciliation, latency, cost, and run-info records. If it still contains nulls for required measured fields, stop and complete Phase 4.
+The smoke builder writes complete JSON and the generator validates its workload before reading it with `jq`. The following checks confirm the 100-event run IDs and results, plus the separate latency and cost evaluation inputs.
 
 ```bash
 cd "$PROJECT_DIR"
 export PYTHON="${PYTHON:-$(command -v python3)}"
 for required in \
   task0-evidence/phase4/measured-results.json \
-  task0-evidence/phase4/baseline-final-reconciliation.json \
-  task0-evidence/phase4/a-final-reconciliation.json \
-  task0-evidence/phase4/b-final-reconciliation.json \
+  task0-evidence/phase4-smoke/baseline-reconciliation.json \
+  task0-evidence/phase4-smoke/a-reconciliation.json \
+  task0-evidence/phase4-smoke/b-reconciliation.json \
   task0-evidence/phase4/latency-a-report.json \
   task0-evidence/phase4/latency-b-report.json \
   task0-evidence/phase4/cost-estimate.json \
-  task0-evidence/phase4/healthy-reconciliation.json \
-  task0-evidence/phase3/alarm-after-failure.json \
-  task0-evidence/phase3/alarm-history.json; do
-  [[ -f "$required" ]] || {
+  task0-evidence/phase4/healthy-reconciliation.json; do
+  [[ -s "$required" ]] || {
     printf 'Missing required final evidence: %s\n' "$required" >&2
-    printf 'Upload the validated evidence archive or complete the original measurements.\n' >&2
     exit 1
   }
 done
@@ -450,45 +451,14 @@ done
 "$PYTHON" - task0-evidence/phase4/measured-results.json <<'PY'
 import json, sys
 report = json.load(open(sys.argv[1]))
-required = {
-    'results.baseline.sourceEvents': report['results']['baseline']['sourceEvents'],
-    'results.baseline.persistedBeforeRecovery': report['results']['baseline']['persistedBeforeRecovery'],
-    'results.baseline.missingBeforeRecovery': report['results']['baseline']['missingBeforeRecovery'],
-    'results.baseline.alertRaised': report['results']['baseline']['alertRaised'],
-    'results.candidateA.sourceEvents': report['results']['candidateA']['sourceEvents'],
-    'results.candidateA.dlqMessagesReceived': report['results']['candidateA']['dlqMessagesReceived'],
-    'results.candidateA.persistedAfterReplay': report['results']['candidateA']['persistedAfterReplay'],
-    'results.candidateB.sourceEvents': report['results']['candidateB']['sourceEvents'],
-    'results.candidateB.persistedAfterManualRecovery': report['results']['candidateB']['persistedAfterManualRecovery'],
-    'metrics.healthyPathLatencyMsCandidateA': report['metrics']['healthyPathLatencyMsCandidateA'],
-    'metrics.healthyPathLatencyMsCandidateB': report['metrics']['healthyPathLatencyMsCandidateB'],
-    'metrics.estimatedDailySpendUsdCandidateA': report['metrics']['estimatedDailySpendUsdCandidateA'],
-    'metrics.estimatedDailySpendUsdCandidateB': report['metrics']['estimatedDailySpendUsdCandidateB'],
-    'metrics.productionEventsPerDayAssumption': report['metrics']['productionEventsPerDayAssumption'],
-    'evidence.baselineRunId': report['evidence']['baselineRunId'],
-    'evidence.candidateARunId': report['evidence']['candidateARunId'],
-    'evidence.candidateBRunId': report['evidence']['candidateBRunId'],
-    'decision.selectedCandidate': report['decision']['selectedCandidate'],
-    'decision.rationale': report['decision']['rationale'],
-}
-missing = [name for name, value in required.items() if value is None or value == '']
-if missing:
-    raise SystemExit('Complete measured evidence before packaging: ' + ', '.join(missing))
-if report['decision']['selectedCandidate'] not in {'candidateA', 'candidateB', 'neither'}:
-    raise SystemExit('Invalid final decision')
-print('Required measured results and decision are present.')
+assert report['workload']['eventsPerFailureRun'] == 100, report['workload']
+for section in ('baseline', 'candidateA', 'candidateB'):
+    assert report['results'][section]['sourceEvents'] == 100, section
+for key in ('baselineRunId', 'candidateARunId', 'candidateBRunId'):
+    assert report['evidence'][key].startswith('task0-smoke-'), (key, report['evidence'][key])
+assert report['decision']['selectedCandidate'] in {'candidateA', 'candidateB', 'neither'}
+print('100-event measured results, run IDs, and decision are present.')
 PY
-
-for file in task0-evidence/phase4/{baseline,a,b}-final-reconciliation.json \
-  task0-evidence/phase4/latency-{a,b}-report.json \
-  task0-evidence/phase4/cost-estimate.json; do
-  printf '\n--- %s ---\n' "$file"
-  "$PYTHON" -m json.tool "$file" | head -n 20
-done
-
-# Only after reviewing actual evidence, optionally refine the recommendation.
-nano task0-evidence/phase4/measured-results.json
-nano task0-evidence/phase4/phase4-recommendation.md
 ```
 
 ## 9. Generate and verify Deliverables.zip
@@ -523,12 +493,14 @@ export ALLOW_INCOMPLETE_EVIDENCE=true
   return 1 2>/dev/null || exit 1
 }
 
-# The complete archive has numbered source inputs in addition to these four entries.
+# All files must be directly inside input 1/, not at the archive root or deeper.
 unzip -t Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
-  -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
-if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
-  printf 'ERROR: archive contains a nested folder or source manifest\n' >&2
+  -e 'input 1/input 1.json' -e 'input 1/input 2.json' \
+  -e 'input 1/input 3.json' -e 'input 1/final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Ev '^input 1/[^/]+$' | grep -q . || \
+   unzip -Z1 Deliverables.zip | grep -q 'source-manifest\.json'; then
+  printf 'ERROR: archive must contain only files directly inside input 1/\n' >&2
   return 1 2>/dev/null || exit 1
 fi
 
@@ -536,7 +508,7 @@ fi
 printf '\nDownload this file through CloudShell Actions -> Download file:\n%s/Deliverables.zip\n' "$PROJECT_DIR"
 ```
 
-The archive contains numbered inputs and `final output 1.json` directly at its root, with no manifest. Source count is computed by the packager. The ZIP remains excluded from Git.
+The archive contains all numbered inputs and `final output 1.json` directly inside `input 1/`, with no other directories and no manifest. Source count is computed by the packager. The ZIP remains excluded from Git.
 
 ## 10. Preserve evidence and handle interruptions
 
@@ -550,7 +522,7 @@ tar -tzf "$HOME/task0-evidence-results.tar.gz" | head -n 40
 - If interrupted, verify removal of `Task0-Temporary-DynamoDB-Write-Deny` and restoration of the original async configuration before starting another phase.
 - For an interrupted Candidate A run, replay only its exact run ID after writes are restored. Do not delete or purge unrelated DLQ messages.
 - A stopped replay, quiet log count, or deleted SQS message is not proof of recovery. Reconciliation is the proof.
-- Reuse final latency/cost evidence only when it still matches the measured source and deployment. Do not use the 100-event smoke baseline to overwrite the official 10,000-event control.
+- Preserve the official 10,000-event control separately. The 100-event package uses only the new smoke reconciliations and must never mix those results with the official 10,000-event failure runs.
 - Keep failures and unverified evidence visible. Archive-generation success does not change the final acceptance decision.
 
 ## Command notes

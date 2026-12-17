@@ -455,7 +455,7 @@ python3 reconcile_task0_run.py --details | tee task0-evidence/phase4/healthy-rec
 
 The generator collects live AWS metadata by default and copies `task0-evidence/phase4/measured-results.json` into the final report automatically. If saved deployment metadata and measured evidence have already been validated, use `OFFLINE_PACKAGING=true` explicitly. Offline mode requires only the three saved metadata inputs, not a previous output template, and records `packagingMode=offline-preserved-deployment-metadata`; it does not claim a fresh AWS check or rerun experiments.
 
-All numbered inputs and `final output 1.json` are placed directly under the local `deliverables/` directory. Inside `Deliverables.zip`, they are at the archive root: there is no nested folder and no `source-manifest.json`. Source-to-input mapping remains in `package_deliverables.py` for validation.
+All numbered inputs and `final output 1.json` are placed in `deliverables/input 1/`. Inside `Deliverables.zip`, they are directly inside the `input 1/` directory, with no other folders and no `source-manifest.json`. Source-to-input mapping remains in `package_deliverables.py` for validation.
 
 Paste this block after Phase 4 has produced and validated `measured-results.json`. It creates the report from those saved measurements in one generator invocation; there is no blank-template or manual `nano` step.
 
@@ -486,9 +486,11 @@ export ALLOW_INCOMPLETE_EVIDENCE=true
 }
 unzip -t Deliverables.zip
 unzip -Z1 Deliverables.zip | grep -Fx \
-  -e 'input 1.json' -e 'input 2.json' -e 'input 3.json' -e 'final output 1.json'
-if unzip -Z1 Deliverables.zip | grep -Eq '/|source-manifest\.json'; then
-  printf 'ERROR: archive contains a nested folder or source manifest\n' >&2
+  -e 'input 1/input 1.json' -e 'input 1/input 2.json' \
+  -e 'input 1/input 3.json' -e 'input 1/final output 1.json'
+if unzip -Z1 Deliverables.zip | grep -Ev '^input 1/[^/]+$' | grep -q . || \
+   unzip -Z1 Deliverables.zip | grep -q 'source-manifest\.json'; then
+  printf 'ERROR: archive must contain only files directly inside input 1/\n' >&2
   return 1 2>/dev/null || exit 1
 fi
 
@@ -500,13 +502,14 @@ Required archive layout (the number of source inputs varies by repository revisi
 
 ```text
 Deliverables.zip
-├── input 1.json        # AWS account, Region, and acceptance requirements
-├── input 2.json        # Live deployment configuration
-├── input 3.json        # Workload and recovery test design
-├── input 4.json        # First application source file
-├── ...                 # Additional .py, .sh, .ts, and runbook files
-├── input N.json        # Last application source file
-└── final output 1.json # All measured Phase 4 results and final decision
+└── input 1/
+    ├── input 1.json        # AWS account, Region, and acceptance requirements
+    ├── input 2.json        # Live deployment configuration
+    ├── input 3.json        # Workload and recovery test design
+    ├── input 4.json        # First application source file
+    ├── ...                 # Additional .py, .sh, .ts, and runbook files
+    ├── input N.json        # Last application source file
+    └── final output 1.json # All measured Phase 4 results and final decision
 ```
 
 ### Result narration

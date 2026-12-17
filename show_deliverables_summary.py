@@ -17,30 +17,39 @@ def outcome(passed: bool | None) -> str:
 
 
 def validate_archive(root: Path, archive_path: Path) -> tuple[dict, dict]:
-    """Validate root-only inputs and compare every source input byte-for-byte."""
-    from package_deliverables import source_inputs
+    """Validate the input 1 archive layout and compare source inputs byte-for-byte."""
+    from package_deliverables import ARCHIVE_PREFIX, source_inputs
 
     with ZipFile(archive_path) as archive:
         assert archive.testzip() is None, 'ZIP integrity check failed'
         names = archive.namelist()
         assert len(names) == len(set(names)), 'Duplicate archive entries'
-        assert all('/' not in name for name in names), 'Archive must have no nested directory'
-        assert 'source-manifest.json' not in names, 'Manifest file must not be packaged'
-        assert 'final output 1.json' in names
-        assert 'output 1.json' not in names
+        assert all(name.startswith(ARCHIVE_PREFIX) and '/' not in name[len(ARCHIVE_PREFIX):]
+                   for name in names), 'All files must be directly inside input 1/'
+        assert not any(name.endswith('source-manifest.json') for name in names), 'Manifest file must not be packaged'
+        assert f'{ARCHIVE_PREFIX}final output 1.json' in names
+        assert 'final output 1.json' not in names
         sources = source_inputs()
-        expected = [f'input {n}.json' for n in range(1, len(sources) + 4)]
-        expected.append('final output 1.json')
+        expected = [f'{ARCHIVE_PREFIX}input {n}.json' for n in range(1, len(sources) + 4)]
+        expected.append(f'{ARCHIVE_PREFIX}final output 1.json')
         assert sorted(names) == sorted(expected), 'Unexpected or missing archive entries'
         for index, source in enumerate(sources, start=4):
-            assert archive.read(f'input {index}.json') == (root / source).read_bytes(), (
+            assert archive.read(f'{ARCHIVE_PREFIX}input {index}.json') == (root / source).read_bytes(), (
                 f'Source bytes differ: {source}'
             )
         for number in (1, 2, 3):
-            assert archive.read(f'input {number}.json') == (
-                root / f'deliverables/input {number}.json'
+            assert archive.read(f'{ARCHIVE_PREFIX}input {number}.json') == (
+                root / f'deliverables/input 1/input {number}.json'
             ).read_bytes(), f'Metadata input {number} differs from disk'
-        report = json.loads(archive.read('final output 1.json'))
+        report = json.loads(archive.read(f'{ARCHIVE_PREFIX}final output 1.json'))
+        if report.get('testConfiguration', {}).get('totalEventsPerFailureRun') != 100:
+            raise AssertionError('testConfiguration must contain 100 events per failure run')
+        if report.get('workload', {}).get('eventsPerFailureRun') != 100:
+            raise AssertionError('workload must contain 100 events per failure run')
+        for section in ('baseline', 'candidateA', 'candidateB'):
+            assert report['results'][section]['sourceEvents'] == 100, (
+                f'Unexpected source event count in results.{section}'
+            )
         details = {
             'entries': len(names), 'numberedInputs': len(sources) + 3,
             'verifiedSources': len(sources),
@@ -75,10 +84,10 @@ def print_summary(report: dict, archive: dict, root: Path) -> None:
     print('TASK 0 FINAL RESULT AND EVIDENCE SUMMARY')
     print('=' * 84)
     print(f'Archive: {root / "Deliverables.zip"}')
-    print(f'Entries: {archive["entries"]}; numbered inputs: {archive["numberedInputs"]}; '
-          f'byte-verified sources: {archive["verifiedSources"]}')
-    print('Root-only layout, ZIP integrity, unique entries, source bytes: PASS')
-    print('No nested folder and no source-manifest.json: PASS')
+    print(f'Archive folder: input 1/; entries: {archive["entries"]}; numbered inputs: '
+          f'{archive["numberedInputs"]}; byte-verified sources: {archive["verifiedSources"]}')
+    print('input 1 layout, ZIP integrity, unique entries, source bytes: PASS')
+    print('No other folders and no source-manifest.json: PASS')
     print(f'SHA-256: {archive["sha256"]}')
     print('\nCandidate comparison (PASS requires all measured criteria):')
     print(f'{"Check":<30} {"Candidate A":<29} {"Candidate B":<29}')
@@ -113,7 +122,10 @@ def print_summary(report: dict, archive: dict, root: Path) -> None:
     print('\nOpen evidence items:')
     for item in report.get('openItems', []):
         print(f'  - {item}')
-    print('\nNarration: Both recovery designs restored all 10,000 events without duplicates '
+    count = report.get('workload', {}).get('eventsPerFailureRun')
+    if count != 100:
+        raise ValueError('Final report must contain the completed 100-event workload')
+    print(f'\nNarration: Both recovery designs restored all {count:,} events without duplicates '
           'or wrong groups, and both modeled costs are below the daily cap. Neither meets '
           'the strict latency limit, so neither candidate is accepted. Unverified SNS '
           'receipt and CI deployment evidence remain open rather than being marked successful.')
