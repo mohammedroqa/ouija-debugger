@@ -207,6 +207,12 @@ For a development-only comparison, reconcile the three 100-event runs into a sep
 ```bash
 cd "$PROJECT_DIR"
 export SMOKE_PHASE4_DIR="$PROJECT_DIR/task0-evidence/phase4-smoke"
+export LOG_GROUP="${LOG_GROUP:-$(aws lambda get-function-configuration --function-name ouija-victim-fn --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+export INGEST_LOG_GROUP="${INGEST_LOG_GROUP:-$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+[[ -n "$LOG_GROUP" && "$LOG_GROUP" != None && -n "$INGEST_LOG_GROUP" && "$INGEST_LOG_GROUP" != None ]] || {
+  printf 'Cannot reconcile smoke runs without the deployed log groups.\n' >&2
+  exit 1
+}
 mkdir -p "$SMOKE_PHASE4_DIR"
 for spec in baseline:baseline a:a b:b; do
   label=${spec%%:*}
@@ -333,8 +339,20 @@ done
 printf 'Using role: %s\n' "$ROLE_NAME"
 
 aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames --output json
-if aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text | grep -Fxq True; then
+set +e
+"$PYTHON" task0-evidence/phase_common.py deny-attached "$ROLE_NAME" "$POLICY_NAME"
+attached_status=$?
+set -e
+if [[ "$attached_status" -eq 0 ]]; then
   aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
+fi
+if [[ "$attached_status" -gt 1 ]]; then
+  printf 'ERROR: failed to inspect the temporary deny.\n' >&2
+  exit 1
+fi
+if "$PYTHON" task0-evidence/phase_common.py deny-attached "$ROLE_NAME" "$POLICY_NAME"; then
+  printf 'ERROR: temporary deny still exists after cleanup.\n' >&2
+  exit 1
 fi
 
 aws lambda get-function-configuration --function-name "$INGEST_FN" \
@@ -354,6 +372,12 @@ Wait briefly for IAM propagation, then capture the exact publisher record. The b
 
 ```bash
 cd "$PROJECT_DIR"
+export LOG_GROUP="${LOG_GROUP:-$(aws lambda get-function-configuration --function-name ouija-victim-fn --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+export INGEST_LOG_GROUP="${INGEST_LOG_GROUP:-$(aws lambda get-function-configuration --function-name "$INGEST_FN" --region "$AWS_REGION" --query LoggingConfig.LogGroup --output text)}"
+[[ -n "$LOG_GROUP" && "$LOG_GROUP" != None && -n "$INGEST_LOG_GROUP" && "$INGEST_LOG_GROUP" != None ]] || {
+  printf 'Cannot publish the healthy canary without the deployed log groups.\n' >&2
+  exit 1
+}
 sleep 15
 TOTAL_EVENTS=1 RUN_LABEL=task0-phase4-healthy "$PYTHON" publish_task0_events.py \
   > task0-evidence/phase4/healthy-publisher.json

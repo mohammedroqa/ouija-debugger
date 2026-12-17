@@ -221,6 +221,56 @@ esac
     assert "put-role-policy" not in calls.read_text()
 
 
+def test_deny_check_reads_every_inline_policy_page():
+    iam = Mock()
+    iam.get_paginator.return_value.paginate.return_value = [
+        {'PolicyNames': ['DefaultPolicy']},
+        {'PolicyNames': ['Task0-Temporary-DynamoDB-Write-Deny']},
+    ]
+    assert phase_common.deny_attached('role', 'Task0-Temporary-DynamoDB-Write-Deny', iam)
+    assert not phase_common.deny_attached('role', 'UnrelatedPolicy', iam)
+    iam.get_paginator.return_value.paginate.assert_called_with(RoleName='role')
+
+
+def test_deny_cleanup_verifies_absence_after_deletion(tmp_path):
+    calls = tmp_path / 'aws-calls'
+    check_log = tmp_path / 'check-log'
+    checker = tmp_path / 'check-deny'
+    checker.write_text("""#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$CHECK_LOG"
+if [[ -f "$AWS_CALL_LOG" ]]; then exit 1; fi
+exit 0
+""")
+    checker.chmod(0o755)
+    env = mock_aws(tmp_path, """#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$AWS_CALL_LOG"
+if [[ "$1 $2" == "iam delete-role-policy" ]]; then exit 0; fi
+printf 'unexpected AWS call: %s\n' "$*" >&2
+exit 2
+""")
+    env.update({
+        'PHASE_DENY_CHECK_COMMAND': str(checker), 'ROLE_NAME': 'test-role',
+        'POLICY_NAME': 'Task0-Temporary-DynamoDB-Write-Deny',
+        'AWS_CALL_LOG': str(calls), 'CHECK_LOG': str(check_log),
+    })
+    result = run_bash('remove_temporary_deny', env)
+    assert result.returncode == 0, result.stderr
+    assert 'iam delete-role-policy' in calls.read_text()
+    assert len(check_log.read_text().splitlines()) == 2
+
+
+def test_existing_deny_blocks_a_new_experiment(tmp_path):
+    checker = tmp_path / 'check-deny'
+    checker.write_text('#!/usr/bin/env bash\nexit 0\n')
+    checker.chmod(0o755)
+    result = run_bash('require_deny_absent', {
+        'PHASE_DENY_CHECK_COMMAND': str(checker),
+        'ROLE_NAME': 'test-role', 'POLICY_NAME': 'test-deny',
+    })
+    assert result.returncode == 1
+    assert 'refusing to replace it' in result.stderr
+
+
 def test_smoke_evidence_directory_is_separate_from_final_evidence():
     for phase in (2, 3):
         result = run_bash(

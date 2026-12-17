@@ -29,12 +29,7 @@ ROLE_NAME="${ROLE_ARN##*/}"
 TABLE_ARN=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query Table.TableArn --output text)
 
 remove_deny() {
-  local attached
-  attached=$(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text)
-  if [[ "$attached" == True ]]; then
-    aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
-    printf 'Temporary DynamoDB deny removed.\n'
-  fi
+  remove_temporary_deny
 }
 cleanup() {
   local status=$?
@@ -50,7 +45,7 @@ trap 'printf "ERROR: Phase 3 failed near line %s (exit %s).\n" "$LINENO" "$?" >&
 
 require_dlq_state detached
 printf '{"Version":"2012-10-17","Statement":[{"Sid":"Task0TemporaryDynamoDBWriteBlock","Effect":"Deny","Action":["dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"%s"}]}\n' "$TABLE_ARN" > "$EVIDENCE_DIR/deny-policy.json"
-[[ $(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) == False ]]
+require_deny_absent
 aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --policy-document "file://$EVIDENCE_DIR/deny-policy.json"
 aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --query PolicyDocument --output json > "$EVIDENCE_DIR/deny-applied.json"
 wait_for_iam_settle attachment

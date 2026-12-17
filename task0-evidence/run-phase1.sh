@@ -48,12 +48,7 @@ else
 fi
 
 remove_deny() {
-  local attached
-  attached=$(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) || return 1
-  if [[ "$attached" == "True" ]]; then
-    aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
-    printf 'Temporary DynamoDB deny removed.\n'
-  fi
+  remove_temporary_deny
 }
 restore_config() {
   if [[ -n "$ORIGINAL_INVOKE_CONFIG" ]]; then
@@ -79,7 +74,7 @@ cleanup() {
 }
 trap 'printf "ERROR: Phase 1 command failed at line %s (exit %s). See run log and evidence directory.\n" "${BASH_LINENO[0]}" "$?" >&2' ERR
 trap cleanup EXIT
-[[ $(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) == "False" ]] || { printf 'A temporary deny already exists; refusing to replace it.\n' >&2; exit 1; }
+require_deny_absent
 printf '{"Version":"2012-10-17","Statement":[{"Sid":"Task0TemporaryDynamoDBWriteBlock","Effect":"Deny","Action":["dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"%s"}]}\n' "$TABLE_ARN" > "$EVIDENCE_DIR/deny-policy.json"
 aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --policy-document "file://$EVIDENCE_DIR/deny-policy.json"
 aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME" --query PolicyDocument --output json | tee "$EVIDENCE_DIR/deny-policy-applied.json"
@@ -212,7 +207,7 @@ print(json.dumps({k:r[k] for k in ('sourceEvents','persistedUniqueEvents','persi
 PY
 
 remove_deny
-[[ $(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) == "False" ]]
+require_deny_absent
 wait_for_iam_settle removal
 publish_run "$RUN_LABEL_BASELINE-healthy-canary" 1 healthy-canary-publisher.json
 reconcile_to "$EVIDENCE_DIR/baseline-healthy-canary.json" 1

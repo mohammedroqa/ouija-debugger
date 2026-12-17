@@ -30,12 +30,7 @@ ROLE_NAME="${ROLE_ARN##*/}"
 TABLE_ARN=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query Table.TableArn --output text)
 
 remove_deny() {
-  local attached
-  attached=$(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text)
-  if [[ "$attached" == True ]]; then
-    aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
-    printf 'Temporary DynamoDB deny removed.\n'
-  fi
+  remove_temporary_deny
 }
 cleanup() {
   local status=$?
@@ -50,7 +45,7 @@ trap 'printf "ERROR: Phase 2 failed near line %s (exit %s).\n" "$LINENO" "$?" >&
 
 
 printf '{"Version":"2012-10-17","Statement":[{"Sid":"Task0TemporaryDynamoDBWriteBlock","Effect":"Deny","Action":["dynamodb:PutItem","dynamodb:UpdateItem"],"Resource":"%s"}]}\n' "$TABLE_ARN" > "$EVIDENCE_DIR/deny-policy.json"
-[[ $(aws iam list-role-policies --role-name "$ROLE_NAME" --query "contains(PolicyNames, '$POLICY_NAME')" --output text) == False ]]
+require_deny_absent
 require_dlq_state attached
 aws lambda get-function-configuration --function-name "$INGEST_FN" --query '{CodeSha256:CodeSha256,LastModified:LastModified,DeadLetterConfig:DeadLetterConfig}' --output json | tee "$EVIDENCE_DIR/lambda-before.json"
 aws sqs get-queue-attributes --queue-url "$QUEUE_URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible --output json | tee "$EVIDENCE_DIR/queue-before-run.json"

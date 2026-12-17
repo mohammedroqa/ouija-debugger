@@ -9,6 +9,15 @@ import sys
 from typing import Any
 
 
+def deny_attached(role_name: str, policy_name: str, iam_client: Any) -> bool:
+    """Check every inline-policy page instead of trusting a transient boolean."""
+    paginator = iam_client.get_paginator('list_role_policies')
+    return any(
+        policy_name in page.get('PolicyNames', [])
+        for page in paginator.paginate(RoleName=role_name)
+    )
+
+
 def expected_exhaustion_count(record: dict[str, Any]) -> int:
     """Three async attempts per publisher batch, not per incident group.
 
@@ -117,7 +126,15 @@ def main() -> int:
     published_log = subcommands.add_parser('published-log')
     published_log.add_argument('path')
     published_log.add_argument('expected', type=int)
+    deny = subcommands.add_parser('deny-attached')
+    deny.add_argument('role_name')
+    deny.add_argument('policy_name')
     args = parser.parse_args()
+    if args.command == 'deny-attached':
+        import boto3
+
+        iam = boto3.client('iam', region_name=os.environ.get('AWS_REGION', 'af-south-1'))
+        raise SystemExit(0 if deny_attached(args.role_name, args.policy_name, iam) else 1)
     if args.command == 'source-count':
         import boto3
 

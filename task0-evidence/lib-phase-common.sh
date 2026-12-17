@@ -2,6 +2,36 @@
 # Shared, bounded controls for Task 0 experiment runners. Source this file.
 PHASE_COMMON_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PHASE_VALIDATOR="$PHASE_COMMON_DIR/phase_common.py"
+: "${PYTHON:=python3}"
+export PYTHON
+# Check the actual paginated inline-policy list. A transient list-role-policies
+# result must not skip cleanup or allow a second experiment to begin.
+deny_is_attached() {
+  if [[ -n "${PHASE_DENY_CHECK_COMMAND:-}" ]]; then
+    "$PHASE_DENY_CHECK_COMMAND" "$ROLE_NAME" "$POLICY_NAME"
+  else
+    "$PYTHON" "$PHASE_VALIDATOR" deny-attached "$ROLE_NAME" "$POLICY_NAME"
+  fi
+}
+require_deny_absent() {
+  if deny_is_attached; then
+    printf 'A temporary deny already exists; refusing to replace it.\n' >&2
+    return 1
+  fi
+}
+
+remove_temporary_deny() {
+  if deny_is_attached; then
+    aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name "$POLICY_NAME"
+    printf 'Temporary DynamoDB deny removed.\n'
+  fi
+  # Read the list again after deletion; absence must be confirmed before the
+  # runner publishes its healthy canary.
+  if deny_is_attached; then
+    printf 'Temporary DynamoDB deny still exists after cleanup.\n' >&2
+    return 1
+  fi
+}
 # Defaults retain the official 10,000-event workload and evidence identities.
 # Polling is bounded and conservative: at most about 12 minutes for each wait.
 
