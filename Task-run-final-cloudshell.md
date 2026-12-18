@@ -535,13 +535,16 @@ printf 'Completed evidence: %s/task0-evidence\n' "$PROJECT_DIR"
 
 ## Rerun and recovery notes
 
-- Rerun only the intended phase. Each full failure run publishes a new 10,000-event workload and must have its own run ID.
-- If interrupted during failure injection, resolve the live role and remove `Task0-Temporary-DynamoDB-Write-Deny` after verifying it exists. Never delete the default execution policy.
-- If a healthy canary initially fails immediately after deny removal, wait for IAM propagation and inspect Lambda retry logs before declaring the normal path broken.
-- Retry-exhaustion counting must paginate CloudWatch Logs. A single page or multiline CLI query is not a reliable total.
-- Do not confuse a one-event healthy canary with the 10,000-event candidate run during reconciliation.
-- Keep the baseline unrecovered. Replaying it destroys the control result.
-- Passing recovery counts do not imply passing latency, cost, SNS notification, or deployment evidence.
-- Before a new Candidate A run, confirm both visible and in-flight DLQ message counts are zero. `run-phase2.sh` fails before attaching the deny if either is nonzero. Recover unrelated retained payloads with their own original run IDs; never delete or purge them as a shortcut.
-- Candidate A replay accepts only events matching its run ID. Drain unrelated payloads separately, then resume the intended run. A stopped replay is not proof that the intended run is fully recovered.
-- The Phase 4 output mapping is `baseline:baseline a:a b:b`; do not overwrite the baseline report with Candidate A.
+When I need to repeat a test, I will first identify the specific phase I intend to rerun. Every full failure test publishes a fresh workload of 10,000 events, so I will record its unique run ID and keep its evidence separate from the other runs.
+
+If a test is interrupted while DynamoDB writes are being denied, I will verify the ingest function's live execution role and remove only the temporary `Task0-Temporary-DynamoDB-Write-Deny` policy. I will not remove or alter the role's default execution policy. After removing the temporary deny, if a healthy canary fails immediately, I will allow time for IAM changes to propagate and inspect the Lambda retry logs before concluding that normal processing is still broken.
+
+When I count exhausted retries, I will paginate through all relevant CloudWatch Logs results; a single page or a multiline query is not a reliable total. During reconciliation, I will also distinguish the one-event healthy canary from the separate 10,000-event candidate run by checking each run ID.
+
+I will leave the baseline unrecovered. Replaying it would change the control result and make the comparison unreliable. Likewise, successful event recovery alone does not mean the candidate passed: latency, estimated cost, SNS notification, and deployment evidence must each be checked against their own acceptance criteria.
+
+Before starting Candidate A again, I will confirm that both visible and in-flight SQS DLQ message counts are zero. The `run-phase2.sh` runner checks this before applying the temporary deny. If the queue contains messages from another run, I will preserve them and recover them using their own original run IDs; I will never delete or purge retained events as a shortcut.
+
+During Candidate A replay, I will process only events matching the intended run ID. I will handle unrelated retained payloads separately, then resume the intended run. If replay stops, I will treat recovery as incomplete until reconciliation confirms the final result.
+
+Finally, I will preserve the Phase 4 report mapping exactly: `baseline:baseline a:a b:b`. This keeps each reconciliation report associated with the correct run and prevents the Candidate A report from overwriting the baseline evidence.
